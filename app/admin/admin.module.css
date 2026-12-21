@@ -1,0 +1,139 @@
+.dashboard {
+  min-height: 100vh;
+  padding: 32px;
+  background: #f6f4ef;
+  color: #16181d;
+}
+
+.dashboard h1 {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.dashboard p {
+  margin-top: 4px;
+  color: #5a5e66;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.card {
+  padding: 16px;
+  border: 1px solid #e2ded5;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.card dt {
+  font-weight: 700;
+}
+
+.card dd {
+  margin: 8px 0 0;
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.card:last-child dd {
+  color: var(--primary, #c2361b);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.filters label {
+  display: grid;
+  gap: 4px;
+}
+
+.filters button,
+.filters input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #e2ded5;
+  border-radius: 14px;
+  background: #fff;
+  color: #16181d;
+}
+
+.filters button[type="submit"] {
+  background: var(--primary, #c2361b);
+  color: #fff;
+}
+
+.recentOrders,
+.statsBanner {
+  margin-top: 20px;
+}
+
+.sectionHeader,
+.statsBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionHeader h2,
+.statsBanner h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sectionHeader button,
+.statsBanner a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+.sectionHeader button {
+  background: #ece8df;
+  color: #5a5e66;
+  cursor: not-allowed;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+
+.orderTable {
+  width: 100%;
+  min-width: 560px;
+}
+
+.orderTable th,
+.orderTable td {
+  padding: 12px;
+  text-align: left;
+}
+
+.orderTable th {
+  background: #f0ece4;
+}
+
+.statsBanner {
+  padding: 16px;
+  border-radius: 18px;
+  background: #ece8df;
+}
+
+.statsBanner a {
+  background: var(--primary, #c2361b);
+  color: #fff;
+}
