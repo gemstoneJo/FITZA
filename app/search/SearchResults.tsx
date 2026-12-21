@@ -1,4 +1,5 @@
 "use client";
+
 import type { PizzaVariant } from "../types/pizza";
 import { useEffect, useMemo, useState } from "react";
 import pizzaData from "../../data/Pizza.json";
@@ -52,6 +53,7 @@ export default function SearchResults({
 
     localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(selectedIds));
   }, [selectedIds, compareLoaded]);
+
   const [detailPizza, setDetailPizza] = useState<Pizza | null>(null);
   const [showComparison, setShowComparison] = useState(false);
 
@@ -173,7 +175,7 @@ export default function SearchResults({
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/" className="text-2xl font-bold">
-            [FITZA]
+            FITZA
           </a>
 
           <nav className="flex gap-5 text-sm">
