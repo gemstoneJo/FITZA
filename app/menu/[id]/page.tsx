@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import pizzaData from "../../../data/Pizza.json";
 import PizzaDetail from "./PizzaDetail";
 
+export const instant = false;
+
 type PageProps = {
   params: Promise<{ id: string }>;
 };

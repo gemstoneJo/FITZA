@@ -9,6 +9,11 @@ import pizzaData from "../../data/Pizza.json";
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
 const COMPARE_STORAGE_KEY = "fitza-compare";
+const RECENT_STORAGE_KEY = "fitza-recently-viewed";
+const MAX_RECENT = 10;
+
+const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
+const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 
 export default function HomePage() {
   const [searchInput, setSearchInput] = useState("");
@@ -19,17 +24,55 @@ export default function HomePage() {
   const [sort, setSort] = useState("popular");
   const [page, setPage] = useState(1);
 
-  // 비교담기 목록
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareLoaded, setCompareLoaded] = useState(false);
 
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [recentLoaded, setRecentLoaded] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(false);
+
   const products = pizzaData.items;
+
+  const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
 
   const categories = Array.from(
     new Set(products.map((pizza) => pizza.category)),
   );
 
-  // 저장된 비교담기 목록 불러오기
+  // 최근 본 상품 다시 불러오기
+  function loadRecentProducts() {
+    try {
+      const saved = localStorage.getItem(RECENT_STORAGE_KEY);
+
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+
+        if (Array.isArray(parsed)) {
+          const validIds = parsed.filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              products.some((pizza) => pizza.id === id),
+          );
+
+          // 중복 제거 및 최대 10개 제한
+          const uniqueIds = Array.from(new Set(validIds));
+
+          setRecentIds(uniqueIds.slice(0, MAX_RECENT));
+        } else {
+          setRecentIds([]);
+        }
+      } else {
+        setRecentIds([]);
+      }
+    } catch (error) {
+      console.error("최근 본 상품 불러오기 실패:", error);
+      setRecentIds([]);
+    }
+
+    setRecentLoaded(true);
+  }
+
+  // 비교 상품 불러오기
   useEffect(() => {
     try {
       const saved = localStorage.getItem(COMPARE_STORAGE_KEY);
@@ -54,21 +97,36 @@ export default function HomePage() {
     setCompareLoaded(true);
   }, [products]);
 
-  // 비교담기 목록 저장
+  // 비교 상품 저장
   useEffect(() => {
     if (!compareLoaded) return;
 
     localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
   }, [compareIds, compareLoaded]);
 
-  // 메인 화면의 메뉴 검색 실행
+  // 최근 본 상품 최초 불러오기 및 변경 이벤트 감지
+  useEffect(() => {
+    loadRecentProducts();
+
+    window.addEventListener("recently-viewed-updated", loadRecentProducts);
+
+    return () => {
+      window.removeEventListener("recently-viewed-updated", loadRecentProducts);
+    };
+  }, [products]);
+
+  // 최근 본 상품 기록 비우기
+  function clearRecentProducts() {
+    localStorage.removeItem(RECENT_STORAGE_KEY);
+    setRecentIds([]);
+  }
+
   function handleMenuSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSearch(searchInput.trim());
     setPage(1);
   }
 
-  // 비교담기 추가 및 해제
   function toggleCompare(id: string) {
     setCompareIds((current) => {
       if (current.includes(id)) {
@@ -84,17 +142,19 @@ export default function HomePage() {
     });
   }
 
-  // 비교담기 전체 비우기
   function clearCompare() {
     setCompareIds([]);
   }
 
-  // 비교 상품 목록
   const compareProducts = products.filter((pizza) =>
     compareIds.includes(pizza.id),
   );
 
-  // 브랜드 및 카테고리 필터, 검색어 적용
+  // 최근 본 상품 목록
+  const recentProducts = recentIds
+    .map((id) => products.find((pizza) => pizza.id === id))
+    .filter((pizza) => pizza !== undefined);
+
   const filteredProducts = useMemo(() => {
     let result = products.filter((pizza) => {
       const matchesSearch = pizza.name
@@ -136,7 +196,6 @@ export default function HomePage() {
     return result;
   }, [products, search, brand, category, sort]);
 
-  // 페이지네이션
   const totalPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
 
   const visibleProducts = filteredProducts.slice(
@@ -171,9 +230,27 @@ export default function HomePage() {
     setPage(1);
   }
 
+  // 브랜드 바로가기
+  function handleBrandClick(item: string) {
+    if (item === "피자스쿨") {
+      window.open(PIZZA_SCHOOL_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    if (item === "노모어피자") {
+      window.open(NO_MORE_PIZZA_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    changeBrand(item);
+
+    document.getElementById("popular")?.scrollIntoView({
+      behavior: "smooth",
+    });
+  }
+
   return (
     <div className="min-h-screen bg-white text-black">
-      {/* 상단 헤더 */}
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
           <a href="/" className="text-3xl font-bold">
@@ -185,7 +262,6 @@ export default function HomePage() {
             <a href="#brands">브랜드 비교</a>
           </nav>
 
-          {/* 상단 검색 */}
           <form action="/search" method="GET">
             <input
               type="text"
@@ -197,6 +273,98 @@ export default function HomePage() {
           </form>
 
           <div className="flex items-center gap-4 text-sm">
+            {/* 최근 본 상품 아이콘 및 팝업 */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  loadRecentProducts();
+                  setRecentOpen((current) => !current);
+                }}
+                className="relative flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-gray-100"
+                aria-expanded={recentOpen}
+              >
+                <span className="text-lg" aria-hidden="true">
+                  🕘
+                </span>
+                <span>최근 본 상품</span>
+                <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
+                  {recentProducts.length}
+                </span>
+              </button>
+
+              {recentOpen && (
+                <div className="absolute right-0 top-full z-50 mt-3 w-80 border bg-white p-4 shadow-xl">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="font-bold">최근 본 상품</h3>
+
+                    <button
+                      type="button"
+                      onClick={() => setRecentOpen(false)}
+                      className="text-xl text-gray-500 hover:text-black"
+                      aria-label="닫기"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {!recentLoaded ? (
+                    <p className="py-6 text-center text-sm text-gray-500">
+                      상품을 불러오는 중입니다.
+                    </p>
+                  ) : recentProducts.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-gray-500">
+                      아직 최근 본 상품이 없습니다.
+                    </p>
+                  ) : (
+                    <div className="max-h-80 space-y-3 overflow-y-auto">
+                      {recentProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        );
+
+                        return (
+                          <Link
+                            key={pizza.id}
+                            href={`/menu/${pizza.id}`}
+                            onClick={() => setRecentOpen(false)}
+                            className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
+                          >
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
+                              이미지
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="text-xs text-gray-500">
+                                {pizza.brand}
+                              </p>
+                              <p className="mt-1 truncate font-semibold">
+                                {pizza.name}
+                              </p>
+                              <p className="mt-1 text-sm">
+                                {variant?.price.toLocaleString("ko-KR") ?? "-"}
+                                원
+                              </p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {recentProducts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearRecentProducts}
+                      className="mt-4 w-full border py-2 text-sm hover:bg-gray-100"
+                    >
+                      최근 본 상품 기록 비우기
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             <a href="#cart">장바구니</a>
             <a href="#login">로그인</a>
             <a href="#signup">회원가입</a>
@@ -205,17 +373,14 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        {/* 페이지 제목 */}
         <div className="mb-6">
           <p className="text-sm text-gray-500">화면: 메인</p>
           <h1 className="mt-2 text-2xl font-bold">메인</h1>
         </div>
 
-        {/* 메인 배너 */}
         <section className="grid min-h-72 grid-cols-1 border md:grid-cols-2">
           <div className="flex flex-col justify-center gap-5 p-8 md:p-12">
             <h2 className="text-3xl font-bold">나에게 가장 잘 맞는 한 판</h2>
-
             <p className="leading-7 text-gray-600">
               피자를 고르고 토핑에 따라 바뀌는 가격과 영양을 비교해 보세요.
             </p>
@@ -226,7 +391,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 메뉴 검색 및 필터 */}
         <section className="my-10">
           <div className="flex flex-wrap items-center gap-3">
             <span className="whitespace-nowrap text-sm font-semibold">
@@ -253,16 +417,18 @@ export default function HomePage() {
               </button>
             </form>
 
-            {/* 브랜드 선택 */}
             <div className="relative">
               <select
                 value={brand}
                 onChange={(e) => changeBrand(e.target.value)}
-                className="h-12 w-32 appearance-none border border-gray-300 bg-white px-4 pr-10 text-sm"
+                className="h-12 w-36 appearance-none border border-gray-300 bg-white px-4 pr-10 text-sm"
               >
-                <option>전체 브랜드</option>
-                <option>피자헛</option>
-                <option>도미노피자</option>
+                <option value="전체 브랜드">전체 브랜드</option>
+                {brands.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
               </select>
 
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs">
@@ -270,15 +436,13 @@ export default function HomePage() {
               </span>
             </div>
 
-            {/* 카테고리 선택 */}
             <div className="relative">
               <select
                 value={category}
                 onChange={(e) => changeCategory(e.target.value)}
                 className="h-12 w-28 appearance-none border border-gray-300 bg-white px-4 pr-10 text-sm"
               >
-                <option>전체 메뉴</option>
-
+                <option value="전체 메뉴">전체 메뉴</option>
                 {categories.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -291,7 +455,6 @@ export default function HomePage() {
               </span>
             </div>
 
-            {/* 정렬 버튼 */}
             <div className="ml-auto flex h-12">
               <button
                 type="button"
@@ -332,7 +495,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 인기 메뉴 및 검색 결과 */}
         <section id="popular" className="my-12">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-2xl font-bold">
@@ -344,7 +506,6 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* 상품 카드 */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
             {visibleProducts.map((pizza) => {
               const variant = pizza.variants.find(
@@ -394,13 +555,11 @@ export default function HomePage() {
 
                   <div className="mt-4 border-t pt-3 text-sm text-gray-600">
                     <p>1조각 기준 열량: {kcal.toLocaleString("ko-KR")} kcal</p>
-
                     <p>
                       1조각 기준 나트륨: {sodium.toLocaleString("ko-KR")} mg
                     </p>
                   </div>
 
-                  {/* 비교담기 버튼 */}
                   <button
                     type="button"
                     onClick={() => toggleCompare(pizza.id)}
@@ -423,7 +582,6 @@ export default function HomePage() {
             </p>
           )}
 
-          {/* 페이지 이동 */}
           {totalPages > 1 && (
             <div className="mt-10 flex items-center justify-center gap-2">
               <button
@@ -459,7 +617,68 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* 비교담기 목록 */}
+        {/* 최근 본 상품 */}
+        {recentLoaded && (
+          <section id="recent-products" className="my-14 border-t pt-10">
+            <div className="mb-6 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold">최근 본 상품</h2>
+                <p className="mt-2 text-sm text-gray-500">
+                  최근 확인한 피자를 최대 {MAX_RECENT}개까지 보여줍니다.
+                </p>
+              </div>
+
+              {recentProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearRecentProducts}
+                  className="border px-4 py-2 text-sm hover:bg-gray-100"
+                >
+                  기록 비우기
+                </button>
+              )}
+            </div>
+
+            {recentProducts.length === 0 ? (
+              <p className="border bg-gray-50 p-8 text-center text-gray-500">
+                아직 최근 본 상품이 없습니다. 피자 메뉴를 선택해 보세요.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+                {recentProducts.map((pizza) => {
+                  const variant = pizza.variants.find(
+                    (item) => item.id === pizza.default_variant_id,
+                  );
+
+                  return (
+                    <Link
+                      key={pizza.id}
+                      href={`/menu/${pizza.id}`}
+                      className="border p-4 transition hover:bg-gray-50"
+                    >
+                      <div className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-sm text-gray-400">
+                        상품 이미지 준비 중
+                      </div>
+
+                      <p className="text-sm text-gray-500">{pizza.brand}</p>
+
+                      <h3 className="mt-1 font-bold">{pizza.name}</h3>
+
+                      <p className="mt-3 font-semibold">
+                        {variant?.price.toLocaleString("ko-KR") ?? "-"}원
+                      </p>
+
+                      <p className="mt-3 text-sm text-orange-600">
+                        상품 다시 보기 →
+                      </p>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         <section id="comparison" className="my-14 border p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -485,7 +704,6 @@ export default function HomePage() {
                   <thead>
                     <tr className="bg-gray-100">
                       <th className="border p-3 text-left">항목</th>
-
                       {compareProducts.map((pizza) => (
                         <th key={pizza.id} className="border p-3 text-center">
                           {pizza.name}
@@ -497,7 +715,6 @@ export default function HomePage() {
                   <tbody>
                     <tr>
                       <td className="border p-3 font-semibold">브랜드</td>
-
                       {compareProducts.map((pizza) => (
                         <td key={pizza.id} className="border p-3 text-center">
                           {pizza.brand}
@@ -507,7 +724,6 @@ export default function HomePage() {
 
                     <tr>
                       <td className="border p-3 font-semibold">가격</td>
-
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
@@ -523,7 +739,6 @@ export default function HomePage() {
 
                     <tr>
                       <td className="border p-3 font-semibold">1조각 열량</td>
-
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
@@ -545,7 +760,6 @@ export default function HomePage() {
 
                     <tr>
                       <td className="border p-3 font-semibold">1조각 나트륨</td>
-
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
@@ -567,7 +781,6 @@ export default function HomePage() {
 
                     <tr>
                       <td className="border p-3 font-semibold">상품 제거</td>
-
                       {compareProducts.map((pizza) => (
                         <td key={pizza.id} className="border p-3 text-center">
                           <button
@@ -597,10 +810,8 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* 신상품 */}
         <section id="new-products" className="my-14 border-t pt-10">
           <h2 className="mb-6 text-2xl font-bold">신상품</h2>
-
           <div className="border p-8 text-center text-gray-500">
             신상품으로 분류할 상품 데이터 기준을 연결할 예정입니다.
           </div>
@@ -610,23 +821,18 @@ export default function HomePage() {
         <section id="brands" className="my-12 border-y py-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="flex flex-wrap gap-6 font-semibold">
-              <a
-                href="https://www.pizzahut.co.kr/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                피자헛
-              </a>
-
-              <a
-                href="https://web.dominos.co.kr/main"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:underline"
-              >
-                도미노피자
-              </a>
+              {brands.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => handleBrandClick(item)}
+                  className={`hover:underline ${
+                    brand === item ? "text-blue-600" : "text-black"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
             </div>
 
             <a
@@ -639,7 +845,6 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* 푸터 */}
       <footer className="border-t bg-gray-50">
         <div className="mx-auto max-w-7xl px-6 py-8 text-sm text-gray-600">
           <p className="font-bold text-black">FITZA</p>
