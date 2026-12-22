@@ -1,8 +1,8 @@
 "use client";
 
+import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
-import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import pizzaData from "../../data/Pizza.json";
 
@@ -15,7 +15,7 @@ const MAX_RECENT = 10;
 const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 
-export default function HomePage() {
+export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
@@ -366,8 +366,7 @@ export default function HomePage() {
             </div>
 
             <a href="#cart">장바구니</a>
-            <a href="#login">로그인</a>
-            <a href="#signup">회원가입</a>
+            {authMenu}
           </div>
         </div>
       </header>
