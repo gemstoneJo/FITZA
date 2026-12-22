@@ -20,7 +20,10 @@ export default async function AdminMenuspage() {
             <h2>상품 목록</h2>
             <p>전체 {menus.length}개 · 가격은 기본 옵션 기준이에요.</p>
           </div>
-          <Link href="/admin/menus/new" className={styles.primaryLink}>
+          <Link
+            href="/admin/menus/new"
+            className="inline-flex min-h-11 items-center rounded-[14px] bg-[#c2361b] px-4 font-bold text-white"
+          >
             상품 등록
           </Link>
         </div>
