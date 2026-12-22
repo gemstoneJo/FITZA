@@ -19,6 +19,12 @@ export default function SignupPage() {
 
       <form action={formAction} noValidate className="flex flex-col gap-3">
         <label className="flex flex-col gap-1">
+          이름
+          <input name="name" defaultValue={v?.name} className={inputClass} />
+        </label>
+        {e?.name && <p className={errorClass}>{e.name}</p>}
+
+        <label className="flex flex-col gap-1">
           이메일
           <input
             name="email"
@@ -28,12 +34,6 @@ export default function SignupPage() {
           />
         </label>
         {e?.email && <p className={errorClass}>{e.email}</p>}
-
-        <label className="flex flex-col gap-1">
-          이름
-          <input name="name" defaultValue={v?.name} className={inputClass} />
-        </label>
-        {e?.name && <p className={errorClass}>{e.name}</p>}
 
         <label className="flex flex-col gap-1">
           연락처
