@@ -1,8 +1,8 @@
 "use client";
 
+import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
-import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { getCart } from "../lib/cart";
 import pizzaData from "../../data/Pizza.json";
@@ -17,7 +17,7 @@ const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
 
-export default function HomePage() {
+export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
@@ -396,19 +396,18 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* 장바구니 및 개수 배지 */}
-            <Link href="/cart" className="relative flex items-center gap-2">
-              <span>장바구니</span>
+{/* 장바구니 및 개수 배지 */}
+<Link href="/cart" className="relative flex items-center gap-2">
+  <span>장바구니</span>
 
-              {cartCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
-                  {cartCount > 99 ? "99+" : cartCount}
-                </span>
-              )}
-            </Link>
+  {cartCount > 0 && (
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
+      {cartCount > 99 ? "99+" : cartCount}
+    </span>
+  )}
+</Link>
 
-            <a href="#login">로그인</a>
-            <a href="#signup">회원가입</a>
+{authMenu}
           </div>
         </div>
       </header>
