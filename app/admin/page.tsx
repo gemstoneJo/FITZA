@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import menuData from "../../data/Pizza.json";
 import orderData from "../../data/fitza-demo-orders-500.json";
 import styles from "./admin.module.css";
+import { requireAdmin } from "@/lib/auth";
 
 const dayInKorea = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Seoul",
@@ -39,6 +40,16 @@ async function MemberCount() {
 }
 
 export default function AdminPage() {
+  return (
+    <Suspense fallback={<p>관리자 권한 확인 중...</p>}>
+      <ProtectedAdminPage />
+    </Suspense>
+  );
+}
+
+async function ProtectedAdminPage() {
+  // 관리자 권한 확인 후 대시보드 데이터 조회.
+  await requireAdmin();
   const names = new Map<string, string>();
   for (const pizza of menuData.items) {
     for (const variant of pizza.variants) {

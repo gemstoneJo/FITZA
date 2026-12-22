@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import styles from "./admin.module.css";
+import { adminLogout } from "./actions";
 
 const menus = [
   { label: "대시보드", href: "/admin" },
@@ -17,8 +18,10 @@ const menus = [
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
-  // 로그인 화면은 공통 운영 메뉴 없이 보여줘요. 권한 검사와는 별개예요.
-  if (pathname === "/admin/login") return children;
+  // 로그인 및 권한 거부 화면에는 관리자 운영 메뉴 미표시.
+  if (pathname === "/admin/login" || pathname === "/admin/denied") {
+    return children;
+  }
 
   // 현재 주소 하나로 상단 경로와 왼쪽 메뉴 강조를 맞춰요.
   // 예: /admin/statistics → 상단에 '운영 메뉴 / 통계', 왼쪽에서 '통계' 강조.
@@ -35,10 +38,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           운영 메뉴{currentMenu ? ` / ${currentMenu.label}` : ""}
         </span>
 
-        {/* TODO: 실제 로그아웃 연결 시 세션 종료 성공 후 /login으로 이동. */}
-        <Link href="/login" className={styles.adminLogout}>
-          로그아웃
-        </Link>
+        {/* 로그아웃 클릭 시 서버에서 로그인 세션 종료. */}
+        <form action={adminLogout}>
+          <button type="submit" className={styles.adminLogout}>
+            로그아웃
+          </button>
+        </form>
       </header>
 
       <div className={styles.adminBody}>
