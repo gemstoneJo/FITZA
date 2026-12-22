@@ -1,0 +1,74 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import styles from "./admin.module.css";
+
+const menus = [
+  { label: "대시보드", href: "/admin" },
+  // TODO: 화면이 준비되면 아래 세 항목에 실제 href를 추가해요.
+  { label: "주문 관리" },
+  { label: "상품 관리", href: "/admin/menus" },
+  { label: "회원 관리" },
+  { label: "통계", href: "/admin/statistics" },
+];
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
+  // 로그인 화면은 공통 운영 메뉴 없이 보여줘요. 권한 검사와는 별개예요.
+  if (pathname === "/admin/login") return children;
+
+  // 현재 주소 하나로 상단 경로와 왼쪽 메뉴 강조를 맞춰요.
+  // 예: /admin/statistics → 상단에 '운영 메뉴 / 통계', 왼쪽에서 '통계' 강조.
+  const currentMenu = menus.find((menu) => menu.href === pathname);
+
+  return (
+    <div className={styles.adminShell}>
+      <header className={styles.adminTopbar}>
+        <Link href="/admin" className={styles.adminBrand}>
+          FITZA
+        </Link>
+        <span className={styles.adminBadge}>관리자</span>
+        <span className={styles.adminTrail}>
+          운영 메뉴{currentMenu ? ` / ${currentMenu.label}` : ""}
+        </span>
+
+        {/* TODO: 실제 로그아웃 연결 시 세션 종료 성공 후 /login으로 이동. */}
+        <Link href="/login" className={styles.adminLogout}>
+          로그아웃
+        </Link>
+      </header>
+
+      <div className={styles.adminBody}>
+        <aside className={styles.adminSidebar}>
+          <h2>운영 메뉴</h2>
+          <nav aria-label="관리자 운영 메뉴">
+            <ul className={styles.adminMenu}>
+              {menus.map(({ label, href }) => (
+                <li key={label}>
+                  {href ? (
+                    <Link
+                      href={href}
+                      aria-current={
+                        currentMenu?.href === href ? "page" : undefined
+                      }
+                    >
+                      {label}
+                    </Link>
+                  ) : (
+                    <span aria-disabled="true">{label}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+
+        {/* 상단·왼쪽 메뉴는 공유하고, 주소에 맞는 기존 페이지가 이 자리에 들어와요. */}
+        <div className={styles.adminContent}>{children}</div>
+      </div>
+    </div>
+  );
+}

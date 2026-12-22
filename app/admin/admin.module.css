@@ -39,10 +39,6 @@
   font-weight: 800;
 }
 
-.card:last-child dd {
-  color: var(--primary, #c2361b);
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -136,4 +132,422 @@
 .statsBanner a {
   background: var(--primary, #c2361b);
   color: #fff;
+}
+
+.adminShell {
+  min-height: 100vh;
+  background: #f6f4ef;
+  color: #16181d;
+}
+
+.adminTopbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e2ded5;
+}
+
+.adminBrand {
+  color: var(--primary, #c2361b);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.adminBadge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #faeee9;
+  color: #9a2b16;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.adminTrail {
+  color: #5a5e66;
+  font-size: 14px;
+}
+
+.adminLogout {
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 1px solid #e2ded5;
+  border-radius: 10px;
+}
+
+.adminLogout:disabled {
+  color: #68707a;
+  cursor: not-allowed;
+}
+
+.adminBody {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+}
+
+.adminSidebar {
+  padding: 24px 16px;
+  background: #fff;
+  border-right: 1px solid #e2ded5;
+}
+
+.adminSidebar h2 {
+  margin: 0 0 12px 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.adminMenu {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adminMenu a,
+.adminMenu span {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.adminMenu a:hover {
+  background: #f6f4ef;
+}
+
+.adminMenu a[aria-current="page"] {
+  background: #faeee9;
+  color: #9a2b16;
+  font-weight: 700;
+}
+
+.adminMenu span {
+  color: #68707a;
+}
+
+.adminContent {
+  min-width: 0;
+}
+
+.adminContent > .dashboard {
+  min-height: 0;
+}
+
+@media (max-width: 760px) {
+  .adminBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adminSidebar {
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid #e2ded5;
+  }
+
+  .adminMenu {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .adminContent > .dashboard {
+    padding: 16px;
+  }
+}
+
+.dailyChart {
+  margin-top: 20px;
+}
+
+.dailyChart h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* 조회 날짜가 많으면 카드 내부에서 가로 스크롤. */
+.chartScroll {
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.barChart {
+  display: flex;
+  gap: 8px;
+}
+
+.barColumn {
+  flex: 1 0 40px;
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* 높이 160px를 100%로 설정. 막대는 아래쪽부터 채움. */
+.barTrack {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 160px;
+  border-bottom: 1px solid #e2ded5;
+}
+
+.chartBar {
+  width: 65%;
+  max-width: 40px;
+  border-radius: 5px 5px 0 0;
+  background: var(--primary, #c2361b);
+}
+
+.chartFrame {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.chartFrame .chartScroll {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.chartAxis {
+  position: relative;
+  flex: 0 0 32px;
+  height: 160px;
+  margin-top: 20px;
+  font-size: 12px;
+  color: #5a5e66;
+}
+
+.chartAxis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+
+/* 막대와 기준선의 높이를 160px로 맞춰 같은 눈금 사용. */
+.barChart {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+
+.barColumn {
+  position: relative;
+  grid-template-rows: 20px 160px 20px;
+  gap: 0;
+}
+
+.barColumn > span {
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.chartGridLines {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  right: 0;
+  height: 160px;
+  pointer-events: none;
+}
+
+.chartGridLines > div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #e2ded5;
+}
+
+.chartHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chartToggle {
+  display: flex;
+  gap: 6px;
+}
+
+.chartToggle button {
+  padding: 6px 12px;
+  border: 1px solid #e2ded5;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.chartToggle button[aria-pressed="true"] {
+  background: var(--primary, #c2361b);
+  color: #fff;
+}
+
+.chartHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chartToggle {
+  display: flex;
+  gap: 6px;
+}
+
+.chartToggle button {
+  padding: 8px 12px;
+  border: 1px solid #e2ded5;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.filters button[aria-pressed="true"],
+.chartToggle button[aria-pressed="true"] {
+  background: #16181d;
+  border-color: #16181d;
+  color: #fff;
+}
+
+.chartBar {
+  width: 65%;
+  max-width: 40px;
+  border-radius: 5px 5px 0 0;
+  background: #d1d5db;
+}
+
+.chartBarPeak {
+  background: var(--primary, #c2361b);
+}
+
+.statisticsCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.statisticsCards dd {
+  font-size: clamp(22px, 2.1vw, 34px);
+  white-space: nowrap;
+}
+
+/* 카드 네 개를 넣기 어려운 화면에서는 2행 2열로 배치. */
+@media (max-width: 1400px) {
+  .statisticsCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .statisticsCards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.donut {
+  display: grid;
+  place-items: center;
+  width: min(180px, 100%);
+  aspect-ratio: 1;
+  margin: 24px auto;
+  border-radius: 50%;
+}
+
+/* 원형 그래프 중앙에 흰색 원을 겹쳐 도넛 형태 구성. */
+.donutCenter {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.donutCenter strong {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.donutCenter span {
+  font-size: 13px;
+  color: #5a5e66;
+}
+
+.chartLegend {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+.chartLegend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chartLegend strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.legendDot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.pieChart {
+  width: min(180px, 100%);
+  aspect-ratio: 1;
+  margin: 24px auto 12px;
+  border-radius: 50%;
+}
+
+.pieTotal {
+  text-align: center;
+  font-weight: 700;
+}
+
+.chartsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.chartsLayout .dailyChart {
+  margin-top: 0;
+}
+
+@media (max-width: 1200px) {
+  .chartsLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pieChart {
+  position: relative;
+}
+
+.pieLabel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pieLabel span {
+  position: absolute;
+  top: 20%;
+  left: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #0008;
 }
