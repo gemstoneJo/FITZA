@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { addToCart } from "../../lib/cart";
+import { addMemberCart } from "../../cart/actions";
 import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
 
@@ -59,6 +60,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   const [variantId, setVariantId] = useState(pizza.default_variant_id);
   const [pizzaQuantity, setPizzaQuantity] = useState(1);
   const [basis, setBasis] = useState<Basis>("slice");
+  const [isAdding, setIsAdding] = useState(false);
 
   const [selectedToppings, setSelectedToppings] = useState<
     Record<string, number>
@@ -93,7 +95,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         }
       }
 
-      // 중복 제거 후 현재 상품을 가장 앞으로 이동
       const updatedIds = [
         pizza.id,
         ...recentIds.filter((id) => id !== pizza.id),
@@ -101,7 +102,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
       localStorage.setItem(storageKey, JSON.stringify(updatedIds));
 
-      // 홈 화면에 최근 본 상품이 변경되었음을 알림
       window.dispatchEvent(new Event("recently-viewed-updated"));
     } catch (error) {
       console.error("최근 본 상품 저장 실패:", error);
@@ -358,7 +358,11 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   }
 
   // 장바구니에 현재 선택한 상품 담기
-  function handleAddToCart() {
+  async function handleAddToCart() {
+    if (isAdding) return;
+
+    setIsAdding(true);
+
     const cartItem: CartItem = {
       cartId: `${pizza.id}-${Date.now()}`,
       pizzaId: pizza.id,
@@ -371,17 +375,30 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
       totalPrice: orderPrice,
     };
 
-    addToCart(cartItem);
+    try {
+      // 로그인 회원이면 DB에 저장
+      const result = await addMemberCart(cartItem);
 
-    // 장바구니 저장 후 상세 페이지 옵션 초기화
-    setVariantId(pizza.default_variant_id);
-    setPizzaQuantity(1);
-    setBasis("slice");
-    setSelectedToppings({});
-    setSelectedSides({});
-    setSelectedDrinks({});
+      // 비회원이면 기존 localStorage에 저장
+      if (result === null) {
+        addToCart(cartItem);
+      }
 
-    window.alert("장바구니에 상품을 담았습니다.");
+      // 저장 성공 후 옵션 초기화
+      setVariantId(pizza.default_variant_id);
+      setPizzaQuantity(1);
+      setBasis("slice");
+      setSelectedToppings({});
+      setSelectedSides({});
+      setSelectedDrinks({});
+
+      window.alert("장바구니에 상품을 담았습니다.");
+    } catch (error) {
+      console.error("장바구니 상품 추가 실패:", error);
+      window.alert("장바구니에 상품을 담지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setIsAdding(false);
+    }
   }
 
   return (
@@ -889,9 +906,10 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 font-bold text-white transition hover:bg-orange-600"
+                  disabled={isAdding}
+                  className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  장바구니 담기
+                  {isAdding ? "장바구니 저장 중..." : "장바구니 담기"}
                 </button>
 
                 <p className="mt-2 text-xs text-gray-600">
