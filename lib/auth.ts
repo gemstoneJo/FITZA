@@ -18,7 +18,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!claims) return null;
   // 이름·권한은 우리 profile 테이블에서 가져옴
   const { rows } = await pool.query<{ name: string; role: string }>(
-    "SELECT name. role FROM profiles WHERE profile_id = $1",
+    "SELECT name, role FROM profiles WHERE profile_id = $1",
     [claims.sub],
   );
 
