@@ -1,10 +1,10 @@
-
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { addToCart } from "../../lib/cart";
 import { addMemberCart } from "../../cart/actions";
+import { getRecentStorageKey } from "../../lib/recentlyViewed";
 import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
 
@@ -75,38 +75,56 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     {},
   );
 
-  // 최근 본 상품 저장
+  // 최근 본 상품 저장: 로그인한 계정만 저장
   useEffect(() => {
-    const storageKey = "fitza-recently-viewed";
-    const maxRecent = 10;
+    let isMounted = true;
 
-    try {
-      const saved = localStorage.getItem(storageKey);
-      let recentIds: string[] = [];
+    async function saveRecentProduct() {
+      try {
+        const storageKey = await getRecentStorageKey();
 
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
+        // 로그아웃 상태이거나 컴포넌트가 종료된 경우 저장하지 않음
+        if (!isMounted || !storageKey) return;
 
-        if (Array.isArray(parsed)) {
-          recentIds = parsed.filter(
-            (id): id is string =>
-              typeof id === "string" &&
-              pizzaData.items.some((item) => item.id === id),
-          );
+        const maxRecent = 10;
+        const saved = localStorage.getItem(storageKey);
+        let recentIds: string[] = [];
+
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+
+          if (Array.isArray(parsed)) {
+            recentIds = parsed.filter(
+              (id): id is string =>
+                typeof id === "string" &&
+                pizzaData.items.some((item) => item.id === id),
+            );
+          }
         }
+
+        // 저장 직전에 로그인 계정이 바뀌었는지 다시 확인
+        const currentStorageKey = await getRecentStorageKey();
+
+        if (!isMounted || currentStorageKey !== storageKey) return;
+
+        const updatedIds = [
+          pizza.id,
+          ...recentIds.filter((id) => id !== pizza.id),
+        ].slice(0, maxRecent);
+
+        localStorage.setItem(storageKey, JSON.stringify(updatedIds));
+
+        window.dispatchEvent(new Event("recently-viewed-updated"));
+      } catch (error) {
+        console.error("최근 본 상품 저장 실패:", error);
       }
-
-      const updatedIds = [
-        pizza.id,
-        ...recentIds.filter((id) => id !== pizza.id),
-      ].slice(0, maxRecent);
-
-      localStorage.setItem(storageKey, JSON.stringify(updatedIds));
-
-      window.dispatchEvent(new Event("recently-viewed-updated"));
-    } catch (error) {
-      console.error("최근 본 상품 저장 실패:", error);
     }
+
+    void saveRecentProduct();
+
+    return () => {
+      isMounted = false;
+    };
   }, [pizza.id]);
 
   // 다른 피자로 이동하면 옵션 초기화
@@ -423,9 +441,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         </header>
 
         <div className="grid items-start gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-          {/* 왼쪽: 피자 커스터마이징 */}
           <section className="space-y-5">
-            {/* 피자 기본 정보 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex flex-col gap-5 sm:flex-row">
                 <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-gray-100 text-sm font-semibold text-gray-500 sm:w-48">
@@ -458,7 +474,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </div>
             </div>
 
-            {/* 사이즈와 옵션 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">사이즈 및 도우 · 엣지</h3>
               <p className="mb-4 mt-1 text-sm text-gray-600">
@@ -499,7 +514,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </div>
             </div>
 
-            {/* 토핑 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">토핑 추가</h3>
               <p className="mb-4 mt-1 text-sm text-gray-600">
@@ -563,7 +577,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               )}
             </div>
 
-            {/* 사이드 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">사이드 추가</h3>
               <p className="mb-4 mt-1 text-sm text-gray-600">사이드 메뉴</p>
@@ -612,7 +625,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </div>
             </div>
 
-            {/* 음료 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">음료 추가</h3>
 
@@ -668,7 +680,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </div>
             </div>
 
-            {/* 수량 및 주문 요약 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">수량</h3>
 
@@ -736,7 +747,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
             </div>
           </section>
 
-          {/* 오른쪽: 영양 분석 */}
           <aside className="space-y-5 lg:sticky lg:top-6">
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -753,7 +763,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 </span>
               </div>
 
-              {/* 영양정보 표시 기준 */}
               <div className="my-5 grid grid-cols-3 gap-2 rounded-xl bg-gray-100 p-1">
                 {[
                   { value: "slice", label: "1조각" },
@@ -783,7 +792,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                     : "피자 수량과 선택한 사이드·음료를 모두 합산"}
               </p>
 
-              {/* 총 열량 */}
               <div className="mb-5 rounded-xl bg-orange-50 p-4">
                 <p className="text-sm font-bold text-gray-700">총 열량</p>
 
@@ -797,7 +805,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 </p>
               </div>
 
-              {/* 영양성분별 하루 기준 그래프 */}
               <div className="space-y-5">
                 {nutritionRows.map((row) => {
                   const value = displayedNutrition[row.key];
@@ -832,7 +839,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 })}
               </div>
 
-              {/* 영양정보 안내 */}
               <div className="mt-6 rounded-xl border border-dashed border-gray-300 p-4">
                 <p className="font-bold">영양정보 안내</p>
 
@@ -845,7 +851,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </div>
             </div>
 
-            {/* 선택한 추가 메뉴 */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">선택한 추가 메뉴</h3>
 
