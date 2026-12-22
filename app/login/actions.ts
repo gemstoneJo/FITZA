@@ -25,11 +25,17 @@ export async function login(
     return { error: "이메일 또는 비밀번호가 맞지 않아요.", email };
   }
 
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+/** 우리 사이트 안 주소(/로 시작)만 허용. 다른 사이트로 튕기는 공격 방지 */
+function safeNext(value: FormDataEntryValue | null) {
+  const next = typeof value === "string" ? value : "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
 }

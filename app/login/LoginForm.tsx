@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { login, type LoginState } from "./actions";
+// import 추가
+import { useSearchParams } from "next/navigation";
 
 const initialState: LoginState = {};
 
 export default function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
+  const next = useSearchParams().get("next") ?? "/";
 
   return (
     <>
@@ -30,6 +33,7 @@ export default function LoginForm() {
           />
         </label>
         {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+        <input type="hidden" name="next" value={next} />
         <button
           type="submit"
           disabled={pending}
