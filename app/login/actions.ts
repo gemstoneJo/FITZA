@@ -25,11 +25,37 @@ export async function login(
     return { error: "이메일 또는 비밀번호가 맞지 않아요.", email };
   }
 
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+/** 우리 사이트 안 주소(/로 시작)만 허용. 다른 사이트로 튕기는 공격 방지 */
+function safeNext(value: FormDataEntryValue | null) {
+  const next = typeof value === "string" ? value : "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
+// 시연용이라 비밀번호를 코드에 적어둠. 실제 서비스라면 이렇게 하면 안됨
+const DEMO_EMAILS = {
+  user: "user@fitza.com", // 일반 회원
+  demo: "demo@fitza.com", // 시연용 회원 (인바디 샘플)
+} as const;
+const DEMO_PASSWORD = "fitza-demo-1234";
+
+export async function demoLogin(formData: FormData) {
+  const type = formData.get("type") === "demo" ? "demo" : "user";
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: DEMO_EMAILS[type],
+    password: DEMO_PASSWORD,
+  });
+  if (error)
+    throw new Error("시연용 계정이 아직 없어요. 8번에서 먼저 만들어주세요.");
+
+  redirect(safeNext(formData.get("next")));
 }
