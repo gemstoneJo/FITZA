@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { addToCart } from "../../lib/cart";
+import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
 
 type Pizza = (typeof pizzaData.items)[number];
@@ -105,6 +107,16 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
       console.error("최근 본 상품 저장 실패:", error);
     }
   }, [pizza.id]);
+
+  // 다른 피자로 이동하면 옵션 초기화
+  useEffect(() => {
+    setVariantId(pizza.default_variant_id);
+    setPizzaQuantity(1);
+    setBasis("slice");
+    setSelectedToppings({});
+    setSelectedSides({});
+    setSelectedDrinks({});
+  }, [pizza.id, pizza.default_variant_id]);
 
   const selectedVariant =
     pizza.variants.find((item) => item.id === variantId) ?? pizza.variants[0];
@@ -343,6 +355,33 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
       return next;
     });
+  }
+
+  // 장바구니에 현재 선택한 상품 담기
+  function handleAddToCart() {
+    const cartItem: CartItem = {
+      cartId: `${pizza.id}-${Date.now()}`,
+      pizzaId: pizza.id,
+      variantId: selectedVariant.id,
+      pizzaQuantity,
+      toppings: { ...selectedToppings },
+      sides: { ...selectedSides },
+      drinks: { ...selectedDrinks },
+      unitPrice: wholePrice,
+      totalPrice: orderPrice,
+    };
+
+    addToCart(cartItem);
+
+    // 장바구니 저장 후 상세 페이지 옵션 초기화
+    setVariantId(pizza.default_variant_id);
+    setPizzaQuantity(1);
+    setBasis("slice");
+    setSelectedToppings({});
+    setSelectedSides({});
+    setSelectedDrinks({});
+
+    window.alert("장바구니에 상품을 담았습니다.");
   }
 
   return (
@@ -847,9 +886,16 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   </strong>
                 </div>
 
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 font-bold text-white transition hover:bg-orange-600"
+                >
+                  장바구니 담기
+                </button>
+
                 <p className="mt-2 text-xs text-gray-600">
-                  현재 단계에서는 커스터마이징과 합계 계산까지 구현합니다.
-                  장바구니 저장 및 로그인 연동은 다음 단계에서 연결합니다.
+                  선택한 피자와 옵션, 수량 및 총금액이 장바구니에 저장됩니다.
                 </p>
               </div>
             </div>

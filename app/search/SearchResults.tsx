@@ -1,10 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import type { PizzaVariant } from "../types/pizza";
 import { useEffect, useMemo, useState } from "react";
 import pizzaData from "../../data/Pizza.json";
 
 const ITEMS_PER_PAGE = 3;
+const COMPARE_STORAGE_KEY = "fitza-compare";
+const RECENT_STORAGE_KEY = "fitza-recently-viewed";
+const MAX_RECENT = 10;
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -14,6 +18,7 @@ export default function SearchResults({
   initialQuery: string;
 }) {
   const products = pizzaData.items;
+
   const [searchInput, setSearchInput] = useState(initialQuery);
   const [search, setSearch] = useState(initialQuery);
   const [brand, setBrand] = useState("전체");
@@ -24,7 +29,72 @@ export default function SearchResults({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [compareLoaded, setCompareLoaded] = useState(false);
 
-  const COMPARE_STORAGE_KEY = "fitza-compare";
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [recentLoaded, setRecentLoaded] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(false);
+
+  const [detailPizza, setDetailPizza] = useState<Pizza | null>(null);
+  const [showComparison, setShowComparison] = useState(false);
+
+  const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
+
+  const categories = Array.from(
+    new Set(products.map((pizza) => pizza.category)),
+  );
+
+  // 최근 본 상품 다시 불러오기
+  function loadRecentProducts() {
+    try {
+      const saved = localStorage.getItem(RECENT_STORAGE_KEY);
+
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+
+        if (Array.isArray(parsed)) {
+          const validIds = parsed.filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              products.some((pizza) => pizza.id === id),
+          );
+
+          const uniqueIds = Array.from(new Set(validIds));
+
+          setRecentIds(uniqueIds.slice(0, MAX_RECENT));
+        } else {
+          setRecentIds([]);
+        }
+      } else {
+        setRecentIds([]);
+      }
+    } catch (error) {
+      console.error("최근 본 상품 불러오기 실패:", error);
+      setRecentIds([]);
+    }
+
+    setRecentLoaded(true);
+  }
+
+  // 최근 본 상품 최초 불러오기 및 변경 이벤트 감지
+  useEffect(() => {
+    loadRecentProducts();
+
+    window.addEventListener("recently-viewed-updated", loadRecentProducts);
+
+    return () => {
+      window.removeEventListener("recently-viewed-updated", loadRecentProducts);
+    };
+  }, [products]);
+
+  // 최근 본 상품 기록 비우기
+  function clearRecentProducts() {
+    localStorage.removeItem(RECENT_STORAGE_KEY);
+    setRecentIds([]);
+  }
+
+  // 최근 본 상품 목록
+  const recentProducts = recentIds
+    .map((id) => products.find((pizza) => pizza.id === id))
+    .filter((pizza) => pizza !== undefined);
 
   // 저장된 비교 목록 불러오기
   useEffect(() => {
@@ -53,15 +123,6 @@ export default function SearchResults({
 
     localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(selectedIds));
   }, [selectedIds, compareLoaded]);
-
-  const [detailPizza, setDetailPizza] = useState<Pizza | null>(null);
-  const [showComparison, setShowComparison] = useState(false);
-
-  const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
-
-  const categories = Array.from(
-    new Set(products.map((pizza) => pizza.category)),
-  );
 
   // 검색 실행
   function handleSearch(e: React.FormEvent<HTMLFormElement>) {
@@ -171,44 +232,124 @@ export default function SearchResults({
 
   return (
     <div className="min-h-screen bg-white text-black">
-      {/* 헤더 */}
+      {/* 첫 화면과 동일한 헤더 */}
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <a href="/" className="text-2xl font-bold">
+          <a href="/" className="text-3xl font-bold">
             FITZA
           </a>
 
-          <nav className="flex gap-5 text-sm">
+          <nav className="flex flex-wrap items-center gap-5 text-sm">
             <a href="/">메뉴</a>
             <a href="/#brands">브랜드 비교</a>
           </nav>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <form
-              action="/search"
-              method="get"
-              className="flex items-center gap-2"
-            >
-              <span className="text-sm">[검색]</span>
-              <input
-                type="text"
-                name="q"
-                placeholder="메뉴 이름 검색"
-                className="border px-3 py-3 text-sm"
-              />
-            </form>
+          <form action="/search" method="GET">
+            <input
+              type="text"
+              name="q"
+              placeholder="메뉴 이름 검색"
+              className="w-40 border px-3 py-2 text-sm"
+            />
+            <button type="submit">검색</button>
+          </form>
 
-            <a href="#comparison" className="border px-4 py-3 text-sm">
-              [장바구니]
-            </a>
+          <div className="flex items-center gap-4 text-sm">
+            {/* 최근 본 상품 아이콘 및 팝업 */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  loadRecentProducts();
+                  setRecentOpen((current) => !current);
+                }}
+                className="relative flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-gray-100"
+                aria-expanded={recentOpen}
+              >
+                <span className="text-lg" aria-hidden="true">
+                  🕘
+                </span>
+                <span>최근 본 상품</span>
+                <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
+                  {recentProducts.length}
+                </span>
+              </button>
 
-            <a href="#login" className="border px-4 py-3 text-sm">
-              로그인
-            </a>
+              {recentOpen && (
+                <div className="absolute right-0 top-full z-50 mt-3 w-80 border bg-white p-4 shadow-xl">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="font-bold">최근 본 상품</h3>
 
-            <a href="#signup" className="border px-4 py-3 text-sm">
-              회원가입
-            </a>
+                    <button
+                      type="button"
+                      onClick={() => setRecentOpen(false)}
+                      className="text-xl text-gray-500 hover:text-black"
+                      aria-label="닫기"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  {!recentLoaded ? (
+                    <p className="py-6 text-center text-sm text-gray-500">
+                      상품을 불러오는 중입니다.
+                    </p>
+                  ) : recentProducts.length === 0 ? (
+                    <p className="py-8 text-center text-sm text-gray-500">
+                      아직 최근 본 상품이 없습니다.
+                    </p>
+                  ) : (
+                    <div className="max-h-80 space-y-3 overflow-y-auto">
+                      {recentProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        );
+
+                        return (
+                          <Link
+                            key={pizza.id}
+                            href={`/menu/${pizza.id}`}
+                            onClick={() => setRecentOpen(false)}
+                            className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
+                          >
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
+                              이미지
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="text-xs text-gray-500">
+                                {pizza.brand}
+                              </p>
+                              <p className="mt-1 truncate font-semibold">
+                                {pizza.name}
+                              </p>
+                              <p className="mt-1 text-sm">
+                                {variant?.price.toLocaleString("ko-KR") ?? "-"}
+                                원
+                              </p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {recentProducts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearRecentProducts}
+                      className="mt-4 w-full border py-2 text-sm hover:bg-gray-100"
+                    >
+                      최근 본 상품 기록 비우기
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <Link href="/cart">장바구니</Link>
+            <a href="#login">로그인</a>
+            <a href="#signup">회원가입</a>
           </div>
         </div>
       </header>
@@ -336,12 +477,10 @@ export default function SearchResults({
 
               return (
                 <article key={pizza.id} className="rounded-lg border p-3">
-                  {/* 상품 이미지 */}
                   <div className="mb-2 flex aspect-square items-center justify-center border bg-gray-100 text-sm text-gray-500">
                     메뉴 사진
                   </div>
 
-                  {/* 영양 배지 영역 */}
                   <div className="mb-3 flex gap-2 text-xs">
                     <span className="rounded-full border px-3 py-1">
                       영양 정보
@@ -360,7 +499,6 @@ export default function SearchResults({
                     나트륨 {nutrition.sodium.toLocaleString("ko-KR")}mg
                   </p>
 
-                  {/* 상품 버튼 */}
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <button
                       onClick={() => toggleCompare(pizza.id)}
