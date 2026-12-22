@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { getCart } from "../lib/cart";
 import pizzaData from "../../data/Pizza.json";
 
 const ITEMS_PER_PAGE = 3;
@@ -14,6 +15,7 @@ const MAX_RECENT = 10;
 
 const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
+const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
 
 export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const [searchInput, setSearchInput] = useState("");
@@ -31,6 +33,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const [recentLoaded, setRecentLoaded] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
 
+  // 장바구니 개수
+  const [cartCount, setCartCount] = useState(0);
+
   const products = pizzaData.items;
 
   const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
@@ -38,6 +43,28 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const categories = Array.from(
     new Set(products.map((pizza) => pizza.category)),
   );
+
+  // 장바구니 개수 불러오기 및 변경 감지
+  useEffect(() => {
+    function updateCartCount() {
+      const cart = getCart();
+
+      const totalCount = cart.reduce(
+        (total, item) => total + item.pizzaQuantity,
+        0,
+      );
+
+      setCartCount(totalCount);
+    }
+
+    updateCartCount();
+
+    window.addEventListener("cart-updated", updateCartCount);
+
+    return () => {
+      window.removeEventListener("cart-updated", updateCartCount);
+    };
+  }, []);
 
   // 최근 본 상품 다시 불러오기
   function loadRecentProducts() {
@@ -54,7 +81,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               products.some((pizza) => pizza.id === id),
           );
 
-          // 중복 제거 및 최대 10개 제한
           const uniqueIds = Array.from(new Set(validIds));
 
           setRecentIds(uniqueIds.slice(0, MAX_RECENT));
@@ -242,6 +268,11 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
       return;
     }
 
+    if (item === "도미노피자") {
+      window.open(DOMINO_PIZZA_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+
     changeBrand(item);
 
     document.getElementById("popular")?.scrollIntoView({
@@ -365,8 +396,18 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               )}
             </div>
 
-            <a href="#cart">장바구니</a>
-            {authMenu}
+{/* 장바구니 및 개수 배지 */}
+<Link href="/cart" className="relative flex items-center gap-2">
+  <span>장바구니</span>
+
+  {cartCount > 0 && (
+    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
+      {cartCount > 99 ? "99+" : cartCount}
+    </span>
+  )}
+</Link>
+
+{authMenu}
           </div>
         </div>
       </header>
