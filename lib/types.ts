@@ -1,0 +1,12 @@
+// 관리자용 타입 선언
+// 메뉴 아이디, 메뉴명, 브랜드명, 카테고리, 가격, 가능한 옵션 수, 상태, 재고
+export type AdminMenu = {
+  menu_id: string;
+  name: string; // 메뉴명
+  brand: string;
+  category: string;
+  price: number;
+  option_count: string;
+  status: string;
+  stock: number | null;
+};
