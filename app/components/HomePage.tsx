@@ -1,10 +1,12 @@
+
 "use client";
 
 import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { getCart } from "../lib/cart";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getCart, saveCart } from "../lib/cart";
+import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import pizzaData from "../../data/Pizza.json";
 
 const ITEMS_PER_PAGE = 3;
@@ -36,6 +38,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   // 장바구니 개수
   const [cartCount, setCartCount] = useState(0);
 
+  // 장바구니 동기화 중복 실행 방지
+  const cartSyncPromise = useRef<Promise<void> | null>(null);
+
   const products = pizzaData.items;
 
   const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
@@ -44,25 +49,95 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     new Set(products.map((pizza) => pizza.category)),
   );
 
-  // 장바구니 개수 불러오기 및 변경 감지
+  // 장바구니 개수 불러오기 및 비회원 장바구니 병합
   useEffect(() => {
-    function updateCartCount() {
-      const cart = getCart();
+    let isMounted = true;
 
-      const totalCount = cart.reduce(
-        (total, item) => total + item.pizzaQuantity,
-        0,
-      );
+    async function updateCartCount() {
+      try {
+        // 이미 동기화 중이라면 기존 작업을 기다림
+        if (!cartSyncPromise.current) {
+          const task = (async () => {
+            // 로그인 회원인지 확인하고 DB 장바구니 조회
+            const memberCart = await getMemberCart();
 
-      setCartCount(totalCount);
+            // 비회원이면 병합하지 않음
+            if (memberCart === null) return;
+
+            // 비회원 장바구니 확인
+            const guestCart = getCart();
+
+            if (guestCart.length === 0) return;
+
+            // 비회원 장바구니를 회원 DB에 병합
+            const success = await mergeGuestCart(guestCart);
+
+            if (success) {
+              // 병합 성공한 경우에만 비회원 장바구니 삭제
+              saveCart([]);
+              console.log("비회원 장바구니 병합 성공");
+            } else {
+              console.error("비회원 장바구니 병합 실패");
+            }
+          })();
+
+          cartSyncPromise.current = task;
+
+          try {
+            await task;
+          } finally {
+            if (cartSyncPromise.current === task) {
+              cartSyncPromise.current = null;
+            }
+          }
+        } else {
+          await cartSyncPromise.current;
+        }
+
+        // 병합 이후 최신 장바구니 다시 조회
+        const memberCart = await getMemberCart();
+
+        if (!isMounted) return;
+
+        if (memberCart !== null) {
+          const totalCount = memberCart.cart.reduce(
+            (total, item) => total + item.pizzaQuantity,
+            0,
+          );
+
+          setCartCount(totalCount);
+        } else {
+          // 비회원은 localStorage 장바구니 사용
+          const cart = getCart();
+
+          const totalCount = cart.reduce(
+            (total, item) => total + item.pizzaQuantity,
+            0,
+          );
+
+          setCartCount(totalCount);
+        }
+      } catch (error) {
+        console.error("장바구니 조회 및 병합 실패:", error);
+
+        if (isMounted) {
+          setCartCount(0);
+        }
+      }
     }
 
     updateCartCount();
 
+    // 장바구니 변경 시 다시 조회
     window.addEventListener("cart-updated", updateCartCount);
 
+    // 다른 페이지에서 돌아왔을 때 다시 조회
+    window.addEventListener("focus", updateCartCount);
+
     return () => {
+      isMounted = false;
       window.removeEventListener("cart-updated", updateCartCount);
+      window.removeEventListener("focus", updateCartCount);
     };
   }, []);
 
@@ -396,18 +471,18 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               )}
             </div>
 
-{/* 장바구니 및 개수 배지 */}
-<Link href="/cart" className="relative flex items-center gap-2">
-  <span>장바구니</span>
+            {/* 장바구니 및 개수 배지 */}
+            <Link href="/cart" className="relative flex items-center gap-2">
+              <span>장바구니</span>
 
-  {cartCount > 0 && (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
-      {cartCount > 99 ? "99+" : cartCount}
-    </span>
-  )}
-</Link>
+              {cartCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
+            </Link>
 
-{authMenu}
+            {authMenu}
           </div>
         </div>
       </header>

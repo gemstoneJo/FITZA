@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -5,6 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import pizzaData from "../../data/Pizza.json";
 import { getCart, saveCart } from "../lib/cart";
+import {
+  getMemberCart,
+  removeMemberCart,
+  clearMemberCart,
+  updateMemberCartQuantity,
+} from "./actions";
 import type { CartItem } from "../types/cart";
 
 type Pizza = (typeof pizzaData.items)[number];
@@ -52,10 +59,39 @@ export default function CartPage() {
     "general",
   );
 
+  // 회원 장바구니 여부 및 로딩 상태
+  const [isMemberCart, setIsMemberCart] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  // 장바구니 불러오기
   useEffect(() => {
-    const savedCart = getCart();
-    setCart(savedCart);
-    setSelectedCartIds(savedCart.map((item) => item.cartId));
+    async function loadCart() {
+      try {
+        const memberCart = await getMemberCart();
+
+        if (memberCart !== null) {
+          // 로그인 회원: DB에서 장바구니 조회
+          setIsMemberCart(true);
+          setCart(memberCart.cart);
+          setSelectedCartIds(memberCart.cart.map((item) => item.cartId));
+        } else {
+          // 비회원: localStorage에서 장바구니 조회
+          const savedCart = getCart();
+
+          setIsMemberCart(false);
+          setCart(savedCart);
+          setSelectedCartIds(savedCart.map((item) => item.cartId));
+        }
+      } catch (error) {
+        console.error("장바구니 조회 실패:", error);
+        window.alert("장바구니를 불러오지 못했습니다.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadCart();
   }, []);
 
   // 이전 페이지로 이동
@@ -70,7 +106,11 @@ export default function CartPage() {
   // 장바구니 변경 내용을 저장
   function updateCart(updatedCart: CartItem[]) {
     setCart(updatedCart);
-    saveCart(updatedCart);
+
+    // 비회원만 localStorage에 저장
+    if (!isMemberCart) {
+      saveCart(updatedCart);
+    }
 
     setSelectedCartIds((previous) =>
       previous.filter((id) => updatedCart.some((item) => item.cartId === id)),
@@ -96,38 +136,122 @@ export default function CartPage() {
   }
 
   // 상품 수량 변경
-  function handleQuantityChange(cartId: string, change: number) {
-    const updatedCart = cart.map((item) => {
-      if (item.cartId !== cartId) return item;
+  async function handleQuantityChange(cartId: string, change: number) {
+    if (isUpdating) return;
 
-      const currentQuantity = item.pizzaQuantity;
-      const nextQuantity = Math.max(1, currentQuantity + change);
+    const currentItem = cart.find((item) => item.cartId === cartId);
 
-      const pricePerPizza =
-        currentQuantity > 0
-          ? item.totalPrice / currentQuantity
-          : item.unitPrice;
+    if (!currentItem) return;
 
-      return {
-        ...item,
-        pizzaQuantity: nextQuantity,
-        totalPrice: Math.round(pricePerPizza * nextQuantity),
-      };
-    });
+    const currentQuantity = currentItem.pizzaQuantity;
+    const nextQuantity = Math.max(1, currentQuantity + change);
 
-    updateCart(updatedCart);
+    if (nextQuantity === currentQuantity) return;
+
+    const pricePerPizza =
+      currentQuantity > 0
+        ? currentItem.totalPrice / currentQuantity
+        : currentItem.unitPrice;
+
+    const nextTotalPrice = Math.round(pricePerPizza * nextQuantity);
+
+    setIsUpdating(true);
+
+    try {
+      // 회원이면 DB에도 저장
+      if (isMemberCart) {
+        const success = await updateMemberCartQuantity(
+          cartId,
+          nextQuantity,
+          nextTotalPrice,
+        );
+
+        if (!success) {
+          window.alert("수량 변경에 실패했습니다.");
+          return;
+        }
+      }
+
+      // 화면 업데이트
+      const updatedCart = cart.map((item) =>
+        item.cartId === cartId
+          ? {
+              ...item,
+              pizzaQuantity: nextQuantity,
+              totalPrice: nextTotalPrice,
+            }
+          : item,
+      );
+
+      updateCart(updatedCart);
+
+      window.dispatchEvent(new Event("cart-updated"));
+    } catch (error) {
+      console.error("장바구니 수량 변경 실패:", error);
+      window.alert("수량 변경 중 오류가 발생했습니다.");
+    } finally {
+      setIsUpdating(false);
+    }
   }
 
   // 상품 삭제
-  function handleRemove(cartId: string) {
-    const updatedCart = cart.filter((item) => item.cartId !== cartId);
-    updateCart(updatedCart);
+  async function handleRemove(cartId: string) {
+    if (isUpdating) return;
+
+    setIsUpdating(true);
+
+    try {
+      // 회원이면 DB에서도 삭제
+      if (isMemberCart) {
+        const success = await removeMemberCart(cartId);
+
+        if (!success) {
+          window.alert("상품 삭제에 실패했습니다. 다시 시도해 주세요.");
+          return;
+        }
+      }
+
+      // 화면에서도 삭제
+      const updatedCart = cart.filter((item) => item.cartId !== cartId);
+      updateCart(updatedCart);
+
+      window.dispatchEvent(new Event("cart-updated"));
+    } catch (error) {
+      console.error("장바구니 상품 삭제 실패:", error);
+      window.alert("상품 삭제 중 오류가 발생했습니다.");
+    } finally {
+      setIsUpdating(false);
+    }
   }
 
   // 장바구니 전체 비우기
-  function handleClearCart() {
+  async function handleClearCart() {
+    if (isUpdating) return;
     if (!window.confirm("장바구니를 모두 비우시겠어요?")) return;
-    updateCart([]);
+
+    setIsUpdating(true);
+
+    try {
+      // 회원이면 DB에서도 전체 삭제
+      if (isMemberCart) {
+        const success = await clearMemberCart();
+
+        if (!success) {
+          window.alert("장바구니 비우기에 실패했습니다.");
+          return;
+        }
+      }
+
+      // 화면에서도 전체 삭제
+      updateCart([]);
+
+      window.dispatchEvent(new Event("cart-updated"));
+    } catch (error) {
+      console.error("장바구니 비우기 실패:", error);
+      window.alert("장바구니를 비우는 중 오류가 발생했습니다.");
+    } finally {
+      setIsUpdating(false);
+    }
   }
 
   // 주문서로 이동
@@ -265,6 +389,15 @@ export default function CartPage() {
     saturated_fat_g: totalNutrition.saturated_fat_g / people,
     sodium_mg: totalNutrition.sodium_mg / people,
   };
+
+  // 로딩 화면
+  if (isLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-white">
+        <p className="text-gray-500">장바구니를 불러오는 중입니다...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl bg-white px-4 py-10 text-black">
@@ -425,7 +558,7 @@ export default function CartPage() {
                             onClick={() =>
                               handleQuantityChange(item.cartId, -1)
                             }
-                            disabled={item.pizzaQuantity <= 1}
+                            disabled={item.pizzaQuantity <= 1 || isUpdating}
                             className="px-3 py-2 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             -
@@ -438,7 +571,8 @@ export default function CartPage() {
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.cartId, 1)}
-                            className="px-3 py-2 transition hover:bg-gray-100"
+                            disabled={isUpdating}
+                            className="px-3 py-2 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             +
                           </button>
@@ -451,7 +585,8 @@ export default function CartPage() {
                         <button
                           type="button"
                           onClick={() => handleRemove(item.cartId)}
-                          className="text-sm text-gray-500 underline transition hover:text-red-500"
+                          disabled={isUpdating}
+                          className="text-sm text-gray-500 underline transition hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           삭제
                         </button>
@@ -465,7 +600,8 @@ export default function CartPage() {
             <button
               type="button"
               onClick={handleClearCart}
-              className="mt-5 rounded-lg border border-gray-300 bg-white px-5 py-2 text-sm transition hover:bg-gray-100"
+              disabled={isUpdating}
+              className="mt-5 rounded-lg border border-gray-300 bg-white px-5 py-2 text-sm transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               장바구니 비우기
             </button>
