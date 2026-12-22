@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
-import { logout } from "@/app/login/actions";
+import LogoutButton from "./LogoutButton";
 
 export default async function AuthMenu() {
   const user = await getCurrentUser();
@@ -18,9 +18,7 @@ export default async function AuthMenu() {
     <>
       <span>{user.name}님</span>
       <Link href="/mypage">마이페이지</Link>
-      <form action={logout}>
-        <button type="submit">로그아웃</button>
-      </form>
+      <LogoutButton />
     </>
   );
 }

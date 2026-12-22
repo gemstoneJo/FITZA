@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { FormEvent, ReactNode } from "react";
@@ -7,13 +6,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCart, saveCart } from "../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
+import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
 const COMPARE_STORAGE_KEY = "fitza-compare";
-const RECENT_STORAGE_KEY = "fitza-recently-viewed";
 const MAX_RECENT = 10;
+const RECENT_STORAGE_PREFIX = "fitza-recently-viewed-";
 
 const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
@@ -41,6 +41,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   // 장바구니 동기화 중복 실행 방지
   const cartSyncPromise = useRef<Promise<void> | null>(null);
 
+  // 최근 본 상품 비동기 조회 순서 관리
+  const recentRequestId = useRef(0);
+
   const products = pizzaData.items;
 
   const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
@@ -55,25 +58,19 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
     async function updateCartCount() {
       try {
-        // 이미 동기화 중이라면 기존 작업을 기다림
         if (!cartSyncPromise.current) {
           const task = (async () => {
-            // 로그인 회원인지 확인하고 DB 장바구니 조회
             const memberCart = await getMemberCart();
 
-            // 비회원이면 병합하지 않음
             if (memberCart === null) return;
 
-            // 비회원 장바구니 확인
             const guestCart = getCart();
 
             if (guestCart.length === 0) return;
 
-            // 비회원 장바구니를 회원 DB에 병합
             const success = await mergeGuestCart(guestCart);
 
             if (success) {
-              // 병합 성공한 경우에만 비회원 장바구니 삭제
               saveCart([]);
               console.log("비회원 장바구니 병합 성공");
             } else {
@@ -94,7 +91,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           await cartSyncPromise.current;
         }
 
-        // 병합 이후 최신 장바구니 다시 조회
         const memberCart = await getMemberCart();
 
         if (!isMounted) return;
@@ -107,7 +103,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
           setCartCount(totalCount);
         } else {
-          // 비회원은 localStorage 장바구니 사용
           const cart = getCart();
 
           const totalCount = cart.reduce(
@@ -128,10 +123,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
     updateCartCount();
 
-    // 장바구니 변경 시 다시 조회
     window.addEventListener("cart-updated", updateCartCount);
-
-    // 다른 페이지에서 돌아왔을 때 다시 조회
     window.addEventListener("focus", updateCartCount);
 
     return () => {
@@ -141,10 +133,30 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     };
   }, []);
 
-  // 최근 본 상품 다시 불러오기
-  function loadRecentProducts() {
+  // 최근 본 상품 불러오기
+  async function loadRecentProducts() {
+    const requestId = ++recentRequestId.current;
+
     try {
-      const saved = localStorage.getItem(RECENT_STORAGE_KEY);
+      const supabase = createClient();
+
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
+      // 더 최근에 시작된 조회가 있다면 이전 조회 결과 무시
+      if (requestId !== recentRequestId.current) return;
+
+      // 로그아웃 상태라면 최근 본 상품 표시하지 않음
+      if (error || !user) {
+        setRecentIds([]);
+        return;
+      }
+
+      // 로그인한 계정의 최근 본 상품만 불러오기
+      const storageKey = `${RECENT_STORAGE_PREFIX}${user.id}`;
+      const saved = localStorage.getItem(storageKey);
 
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
@@ -167,10 +179,15 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
       }
     } catch (error) {
       console.error("최근 본 상품 불러오기 실패:", error);
-      setRecentIds([]);
-    }
 
-    setRecentLoaded(true);
+      if (requestId === recentRequestId.current) {
+        setRecentIds([]);
+      }
+    } finally {
+      if (requestId === recentRequestId.current) {
+        setRecentLoaded(true);
+      }
+    }
   }
 
   // 비교 상품 불러오기
@@ -205,21 +222,105 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
   }, [compareIds, compareLoaded]);
 
-  // 최근 본 상품 최초 불러오기 및 변경 이벤트 감지
+  // 최근 본 상품 및 로그인 상태 변경 감지
   useEffect(() => {
-    loadRecentProducts();
+    const handleRecentUpdate = () => {
+      void loadRecentProducts();
+    };
 
-    window.addEventListener("recently-viewed-updated", loadRecentProducts);
+    // 최초 실행: 현재 로그인 상태의 최근 본 상품 불러오기
+    // INITIAL_SESSION은 기록을 삭제하지 않고 기존 기록을 유지함
+    void loadRecentProducts();
+
+    window.addEventListener("recently-viewed-updated", handleRecentUpdate);
+
+    const supabase = createClient();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // 로그아웃하면 모든 계정의 최근 본 상품 기록 초기화
+      if (event === "SIGNED_OUT") {
+        recentRequestId.current += 1;
+
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+
+          if (key?.startsWith(RECENT_STORAGE_PREFIX)) {
+            localStorage.removeItem(key);
+          }
+        }
+
+        localStorage.removeItem("fitza-recently-viewed-guest");
+
+        setRecentIds([]);
+        setRecentLoaded(true);
+        setRecentOpen(false);
+
+        return;
+      }
+
+      // 새로 로그인하면 해당 계정의 이전 기록을 초기화
+      if (event === "SIGNED_IN" && session?.user) {
+        recentRequestId.current += 1;
+
+        const storageKey = `${RECENT_STORAGE_PREFIX}${session.user.id}`;
+
+        localStorage.removeItem(storageKey);
+
+        setRecentIds([]);
+        setRecentLoaded(true);
+        setRecentOpen(false);
+
+        return;
+      }
+
+      // 최초 세션 확인 및 토큰 갱신에서는 기록을 삭제하지 않음
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
+        return;
+      }
+
+      // 로그인 사용자의 정보 변경 등 다른 인증 이벤트에서는
+      // 현재 계정의 최근 본 상품을 다시 불러옴
+      if (session?.user) {
+        void loadRecentProducts();
+      } else {
+        recentRequestId.current += 1;
+        setRecentIds([]);
+        setRecentLoaded(true);
+        setRecentOpen(false);
+      }
+    });
 
     return () => {
-      window.removeEventListener("recently-viewed-updated", loadRecentProducts);
+      window.removeEventListener("recently-viewed-updated", handleRecentUpdate);
+
+      subscription.unsubscribe();
     };
   }, [products]);
 
   // 최근 본 상품 기록 비우기
-  function clearRecentProducts() {
-    localStorage.removeItem(RECENT_STORAGE_KEY);
-    setRecentIds([]);
+  async function clearRecentProducts() {
+    try {
+      const supabase = createClient();
+
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+
+      if (error || !user) {
+        setRecentIds([]);
+        return;
+      }
+
+      const storageKey = `${RECENT_STORAGE_PREFIX}${user.id}`;
+
+      localStorage.removeItem(storageKey);
+      setRecentIds([]);
+    } catch (error) {
+      console.error("최근 본 상품 기록 삭제 실패:", error);
+    }
   }
 
   function handleMenuSearch(e: FormEvent<HTMLFormElement>) {
@@ -384,7 +485,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               <button
                 type="button"
                 onClick={() => {
-                  loadRecentProducts();
+                  void loadRecentProducts();
                   setRecentOpen((current) => !current);
                 }}
                 className="relative flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-gray-100"
