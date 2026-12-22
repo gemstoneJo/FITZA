@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import "server-only";
 import { redirect } from "next/navigation";
 import { pool } from "@/lib/db";
@@ -12,6 +13,7 @@ export type CurrentUser = {
 
 /** 지금 로그인한 사람 정보. 로그인 안 했으면 null */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  await connection(); // 요청마다 실행 (미리 그리지 않기)
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
