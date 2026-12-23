@@ -5,6 +5,8 @@ import menuData from "../../data/Pizza.json";
 import orderData from "../../data/fitza-demo-orders-500.json";
 import styles from "./admin.module.css";
 
+export const instant = false;
+
 const dayInKorea = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Seoul",
   year: "numeric",
