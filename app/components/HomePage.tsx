@@ -3,12 +3,12 @@
 import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCart, saveCart } from "../../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";
-import Image from "next/image";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
@@ -22,6 +22,8 @@ const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
 
 export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
+  const router = useRouter();
+
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
@@ -57,6 +59,43 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const categories = Array.from(
     new Set(products.map((pizza) => pizza.category)),
   );
+
+  // 장바구니 클릭: 회원은 바로 이동, 비회원은 로그인 확인
+  async function handleCartClick() {
+    try {
+      const supabase = createClient();
+
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) {
+        console.error("로그인 상태 확인 실패:", error);
+        alert("로그인 상태를 확인하지 못했습니다. 다시 시도해 주세요.");
+        return;
+      }
+
+      // 로그인 회원이면 장바구니로 이동
+      if (session?.user) {
+        router.push("/cart");
+        return;
+      }
+
+      // 비회원이면 로그인 여부 확인
+      const shouldLogin = window.confirm(
+        "장바구니는 로그인 후 이용할 수 있습니다.\n로그인하시겠습니까?",
+      );
+
+      // 예를 누르면 로그인 페이지로 이동
+      if (shouldLogin) {
+        router.push("/login?next=/cart");
+      }
+    } catch (error) {
+      console.error("장바구니 이동 실패:", error);
+      alert("장바구니로 이동하지 못했습니다. 다시 시도해 주세요.");
+    }
+  }
 
   // 장바구니 개수 불러오기 및 비회원 장바구니 병합
   useEffect(() => {
@@ -259,6 +298,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
       console.error("비교 상품 불러오기 실패:", error);
 
       if (requestId === compareRequestId.current) {
+        // 파싱 오류가 나도 현재 사용자 저장소를 정확히 지정
         setCompareStorageKey(storageKey);
         setCompareIds([]);
         setCompareLoaded(true);
@@ -549,13 +589,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                             className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
                             <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
-                              <Image
-                                src={pizza.image_url}
-                                alt={pizza.name}
-                                width={64}
-                                height={64}
-                                className="h-full w-full object-contain"
-                              />
+                              이미지
                             </div>
 
                             <div className="min-w-0">
@@ -589,7 +623,11 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               )}
             </div>
 
-            <Link href="/cart" className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCartClick}
+              className="relative flex items-center gap-2"
+            >
               <span>장바구니</span>
 
               {cartCount > 0 && (
@@ -597,7 +635,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
-            </Link>
+            </button>
 
             {authMenu}
           </div>
@@ -733,7 +771,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               {search ? "검색 결과" : "인기 메뉴"}
             </h2>
 
-            {/* 인기순일 때만 안내 문구 표시 */}
             {sort === "popular" && (
               <p className="text-sm text-gray-500">
                 판매 수량 기준 · 가격은 한 판, 열량은 한 조각 기준
@@ -765,13 +802,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                     href={`/menu/${pizza.id}`}
                     className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-gray-400 hover:bg-gray-200"
                   >
-                    <Image
-                      src={pizza.image_url}
-                      alt={pizza.name}
-                      width={400}
-                      height={400}
-                      className="h-full w-full object-contain"
-                    />
+                    상품 이미지 준비 중
                   </Link>
 
                   <div className="mb-3 flex gap-2 text-xs">
@@ -897,13 +928,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                       className="border p-4 transition hover:bg-gray-50"
                     >
                       <div className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-sm text-gray-400">
-                        <Image
-                          src={pizza.image_url}
-                          alt={pizza.name}
-                          width={400}
-                          height={400}
-                          className="h-full w-full object-contain"
-                        />
+                        상품 이미지 준비 중
                       </div>
 
                       <p className="text-sm text-gray-500">{pizza.brand}</p>
@@ -930,7 +955,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
             <div>
               <h2 className="text-2xl font-bold">비교담기</h2>
               <p className="mt-2 text-sm text-gray-500">
-                토핑 제외 · 기본 피자 한 판 기준 영양정보입니다.
+                상품을 최대 3개까지 선택할 수 있습니다.
               </p>
             </div>
 
@@ -946,7 +971,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] border-collapse text-sm">
+                <table className="w-full min-w-[500px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-100">
                       <th className="border p-3 text-left">항목</th>
@@ -984,119 +1009,42 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">열량</td>
+                      <td className="border p-3 font-semibold">1조각 열량</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
+                        const sliceCount = variant?.source_total_slices || 1;
+
+                        const kcal = variant
+                          ? Math.round(variant.whole.kcal / sliceCount)
+                          : 0;
+
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.kcal.toLocaleString("ko-KR") ?? "-"}{" "}
-                            kcal
+                            {kcal.toLocaleString("ko-KR")} kcal
                           </td>
                         );
                       })}
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">탄수화물</td>
+                      <td className="border p-3 font-semibold">1조각 나트륨</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        return (
-                          <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.carbs_g.toLocaleString("ko-KR") ??
-                              "-"}{" "}
-                            g
-                          </td>
-                        );
-                      })}
-                    </tr>
+                        const slices = variant?.source_total_slices || 1;
 
-                    <tr>
-                      <td className="border p-3 font-semibold">단백질</td>
-                      {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const sodium = variant
+                          ? Math.round(variant.whole.sodium_mg / slices)
+                          : 0;
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.protein_g.toLocaleString("ko-KR") ??
-                              "-"}{" "}
-                            g
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="border p-3 font-semibold">지방</td>
-                      {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
-
-                        return (
-                          <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.fat_g.toLocaleString("ko-KR") ??
-                              "-"}{" "}
-                            g
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="border p-3 font-semibold">당류</td>
-                      {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
-
-                        return (
-                          <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.sugar_g.toLocaleString("ko-KR") ??
-                              "-"}{" "}
-                            g
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="border p-3 font-semibold">포화지방</td>
-                      {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
-
-                        return (
-                          <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.saturated_fat_g.toLocaleString(
-                              "ko-KR",
-                            ) ?? "-"}{" "}
-                            g
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="border p-3 font-semibold">나트륨</td>
-                      {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
-
-                        return (
-                          <td key={pizza.id} className="border p-3 text-center">
-                            {variant?.whole.sodium_mg.toLocaleString("ko-KR") ??
-                              "-"}{" "}
-                            mg
+                            {sodium.toLocaleString("ko-KR")} mg
                           </td>
                         );
                       })}
@@ -1156,6 +1104,13 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                 </button>
               ))}
             </div>
+
+            <a
+              href="#comparison"
+              className="border px-5 py-3 text-sm hover:bg-gray-100"
+            >
+              브랜드 영양 비교하기
+            </a>
           </div>
         </section>
       </main>
