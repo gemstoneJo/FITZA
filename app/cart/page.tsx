@@ -1,11 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import pizzaData from "../../data/Pizza.json";
-import { getCart, saveCart } from "../lib/cart";
+import { getCart, saveCart } from "../../lib/cart";
 import {
   getMemberCart,
   removeMemberCart,
@@ -13,6 +12,7 @@ import {
   updateMemberCartQuantity,
 } from "./actions";
 import type { CartItem } from "../types/cart";
+import Image from "next/image";
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -503,7 +503,17 @@ export default function CartPage() {
                         />
 
                         <div className="flex h-28 w-full shrink-0 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-400 sm:w-32">
-                          사진
+                          {pizza ? (
+                            <Image
+                              src={pizza.image_url}
+                              alt={pizza.name}
+                              width={128}
+                              height={128}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            "사진 없음"
+                          )}
                         </div>
                       </div>
 

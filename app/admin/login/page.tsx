@@ -1,18 +1,17 @@
+import Link from "next/link";
+import styles from "../admin.module.css";
+
 export default function AdminLoginPage() {
   return (
-    <main>
-      <h1>관리자 로그인</h1>
-      <p>관리자 페이지를 이용하려면 로그인해 주세요.</p>
-
-      <label htmlFor="admin-id">아이디</label>
-      <input id="admin-id" name="username" autoComplete="username" />
-
-      <label htmlFor="admin-password">비밀번호</label>
-      <input id="admin-password" name="password" type="password" />
-
-      <button type="button" disabled>
-        로그인
-      </button>
+    <main className={styles.deniedPage}>
+      <div className={styles.deniedCard}>
+        <span className={styles.deniedBadge}>로그인 필요</span>
+        <h1>관리자 로그인이 필요합니다.</h1>
+        <p>관리자 페이지를 이용하려면 로그인해 주세요.</p>
+        <Link href="/login?next=/admin" className={styles.deniedBack}>
+          로그인하기
+        </Link>
+      </div>
     </main>
   );
 }

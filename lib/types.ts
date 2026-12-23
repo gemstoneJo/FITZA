@@ -9,4 +9,5 @@ export type AdminMenu = {
   option_count: string;
   status: string;
   stock: number | null;
+  image_url: string | null;
 };

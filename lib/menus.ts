@@ -15,7 +15,8 @@ export async function getAdminMenus(): Promise<AdminMenu[]> {
         d.price ,
         COUNT(v.variant_id) AS option_count,
         m.status ,
-        m.stock
+        m.stock,
+        m.image_url
 
     FROM menus m
     JOIN menu_variants d ON d.variant_id = m.default_variant_id -- 기본 메뉴
@@ -26,7 +27,8 @@ export async function getAdminMenus(): Promise<AdminMenu[]> {
          m.category,
          d.price,
          m.status,
-         m.stock
+         m.stock,
+         m.image_url
     ORDER BY price DESC,
          m.name;`,
   );
