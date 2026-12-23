@@ -7,6 +7,7 @@ import { addMemberCart } from "../../cart/actions";
 import { getRecentStorageKey } from "../../../lib/recentlyViewed";
 import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
+import Image from "next/image";
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -445,7 +446,13 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex flex-col gap-5 sm:flex-row">
                 <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-gray-100 text-sm font-semibold text-gray-500 sm:w-48">
-                  피자 이미지 준비 중
+                  <Image
+                    src={pizza.image_url}
+                    alt={pizza.name}
+                    width={400}
+                    height={400}
+                    className="h-full w-full object-contain"
+                  />
                 </div>
 
                 <div className="flex flex-1 flex-col justify-center">

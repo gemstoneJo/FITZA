@@ -8,6 +8,7 @@ import { getCart, saveCart } from "../../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";
+import Image from "next/image";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
@@ -538,7 +539,13 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                             className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
                             <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
-                              이미지
+                              <Image
+                                src={pizza.image_url}
+                                alt={pizza.name}
+                                width={64}
+                                height={64}
+                                className="h-full w-full object-contain"
+                              />
                             </div>
 
                             <div className="min-w-0">
@@ -746,7 +753,13 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                     href={`/menu/${pizza.id}`}
                     className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-gray-400 hover:bg-gray-200"
                   >
-                    상품 이미지 준비 중
+                    <Image
+                      src={pizza.image_url}
+                      alt={pizza.name}
+                      width={400}
+                      height={400}
+                      className="h-full w-full object-contain"
+                    />
                   </Link>
 
                   <div className="mb-3 flex gap-2 text-xs">
@@ -873,7 +886,13 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                       className="border p-4 transition hover:bg-gray-50"
                     >
                       <div className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-sm text-gray-400">
-                        상품 이미지 준비 중
+                        <Image
+                          src={pizza.image_url}
+                          alt={pizza.name}
+                          width={400}
+                          height={400}
+                          className="h-full w-full object-contain"
+                        />
                       </div>
 
                       <p className="text-sm text-gray-500">{pizza.brand}</p>
