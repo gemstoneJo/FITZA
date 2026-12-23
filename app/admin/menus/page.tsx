@@ -4,12 +4,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import Image from "next/image";
+import BrandFilter from "@/app/admin/menus/brandFilter";
 
 export const instant = false;
 
 const number = new Intl.NumberFormat("ko-kr");
 
-type Props = { searchParams: Promise<{ q?: string; page?: string }> };
+type Props = {
+  searchParams: Promise<{ q?: string; page?: string; brand?: string }>;
+};
 
 export default async function AdminMenuspage({ searchParams }: Props) {
   return (
@@ -22,11 +25,11 @@ export default async function AdminMenuspage({ searchParams }: Props) {
 async function ProtectedMenusPage({ searchParams }: Props) {
   // 관리자 권한 확인 후 상품 목록 조회.
   await requireAdmin();
-  const { q = "", page = "1" } = await searchParams;
+  const { q = "", page = "1", brand = "" } = await searchParams;
   const currentPage = Math.max(1, Number(page) || 1);
   // 데이터 조회
-  const menus = await getAdminMenus(q, currentPage);
-  const total = await countMenus(q);
+  const menus = await getAdminMenus(q, currentPage, brand);
+  const total = await countMenus(q, brand);
   const totalPages = Math.ceil(total / PAGE_SIZE);
   return (
     <main className={styles.dashboard}>
@@ -50,6 +53,7 @@ async function ProtectedMenusPage({ searchParams }: Props) {
         </div>
 
         <form className="my-4 flex gap-2">
+          <input type="hidden" name="brand" value={brand} />
           <input
             name="q"
             defaultValue={q}
@@ -76,12 +80,15 @@ async function ProtectedMenusPage({ searchParams }: Props) {
               <tr>
                 <th>메뉴아이디</th>
                 <th>메뉴명</th>
-                <th>브랜드명</th>
+                <th>
+                  <BrandFilter q={q} brand={brand} />
+                </th>
                 <th>카테고리</th>
                 <th>가격</th>
                 <th>상태</th>
                 <th>재고</th>
                 <th>사진</th>
+                <th>관리</th>
               </tr>
             </thead>
             <tbody>
@@ -107,6 +114,14 @@ async function ProtectedMenusPage({ searchParams }: Props) {
                       "사진 없음"
                     )}
                   </td>
+                  <td>
+                    <Link
+                      href={`/admin/menus/${menu.menu_id}/edit`}
+                      className="font-bold text-[#c2361b] underline"
+                    >
+                      수정
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -117,7 +132,7 @@ async function ProtectedMenusPage({ searchParams }: Props) {
             <Link
               href={{
                 pathname: "/admin/menus",
-                query: { q, page: currentPage - 1 },
+                query: { q, brand, page: currentPage - 1 },
               }}
             >
               이전
@@ -130,7 +145,7 @@ async function ProtectedMenusPage({ searchParams }: Props) {
             <Link
               href={{
                 pathname: "/admin/menus",
-                query: { q, page: currentPage + 1 },
+                query: { q, brand, page: currentPage + 1 },
               }}
             >
               다음
