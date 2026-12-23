@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { addToCart } from "../../../lib/cart";
 import { addMemberCart } from "../../cart/actions";
 import { getRecentStorageKey } from "../../../lib/recentlyViewed";
+import { createClient } from "@/lib/supabase/client";
 import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
 import Image from "next/image";
@@ -22,6 +23,7 @@ type Nutrition = {
 };
 
 type Basis = "slice" | "whole" | "order";
+type DialogType = "login" | "cart" | null;
 
 const numberFormat = (value: number) =>
   Math.round(value).toLocaleString("ko-KR");
@@ -59,10 +61,13 @@ function normalizeNutrition(value: Nutrition): Nutrition {
 }
 
 export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
+  const router = useRouter();
+
   const [variantId, setVariantId] = useState(pizza.default_variant_id);
   const [pizzaQuantity, setPizzaQuantity] = useState(1);
   const [basis, setBasis] = useState<Basis>("slice");
   const [isAdding, setIsAdding] = useState(false);
+  const [dialog, setDialog] = useState<DialogType>(null);
 
   const [selectedToppings, setSelectedToppings] = useState<
     Record<string, number>
@@ -76,7 +81,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     {},
   );
 
-  // 최근 본 상품 저장: 로그인한 계정만 저장
+  // 최근 본 상품 저장
   useEffect(() => {
     let isMounted = true;
 
@@ -84,7 +89,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
       try {
         const storageKey = await getRecentStorageKey();
 
-        // 로그아웃 상태이거나 컴포넌트가 종료된 경우 저장하지 않음
         if (!isMounted || !storageKey) return;
 
         const maxRecent = 10;
@@ -103,7 +107,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
           }
         }
 
-        // 저장 직전에 로그인 계정이 바뀌었는지 다시 확인
         const currentStorageKey = await getRecentStorageKey();
 
         if (!isMounted || currentStorageKey !== storageKey) return;
@@ -155,7 +158,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
   // 현재 JSON에는 사이드 브랜드 구분이 없어 전체 사이드 표시
   const availableSides = pizzaData.sides;
-
   const availableDrinks = pizzaData.drinks;
 
   const selectedToppingItems = availableToppings.filter(
@@ -169,9 +171,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   const selectedDrinkItems = availableDrinks.flatMap((drink) => {
     const quantity = selectedDrinks[drink.id] ?? 0;
 
-    if (quantity <= 0) {
-      return [];
-    }
+    if (quantity <= 0) return [];
 
     return [{ drink, quantity }];
   });
@@ -291,42 +291,17 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         : orderWeight;
 
   const nutritionRows = [
-    {
-      label: "탄수화물",
-      key: "carbs_g" as const,
-      unit: "g",
-      daily: 324,
-    },
-    {
-      label: "단백질",
-      key: "protein_g" as const,
-      unit: "g",
-      daily: 55,
-    },
-    {
-      label: "지방",
-      key: "fat_g" as const,
-      unit: "g",
-      daily: 54,
-    },
-    {
-      label: "당류",
-      key: "sugar_g" as const,
-      unit: "g",
-      daily: 100,
-    },
+    { label: "탄수화물", key: "carbs_g" as const, unit: "g", daily: 324 },
+    { label: "단백질", key: "protein_g" as const, unit: "g", daily: 55 },
+    { label: "지방", key: "fat_g" as const, unit: "g", daily: 54 },
+    { label: "당류", key: "sugar_g" as const, unit: "g", daily: 100 },
     {
       label: "포화지방",
       key: "saturated_fat_g" as const,
       unit: "g",
       daily: 15,
     },
-    {
-      label: "나트륨",
-      key: "sodium_mg" as const,
-      unit: "mg",
-      daily: 2000,
-    },
+    { label: "나트륨", key: "sodium_mg" as const, unit: "mg", daily: 2000 },
   ];
 
   // 토핑 수량 변경
@@ -383,25 +358,42 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
     setIsAdding(true);
 
-    const cartItem: CartItem = {
-      cartId: `${pizza.id}-${Date.now()}`,
-      pizzaId: pizza.id,
-      variantId: selectedVariant.id,
-      pizzaQuantity,
-      toppings: { ...selectedToppings },
-      sides: { ...selectedSides },
-      drinks: { ...selectedDrinks },
-      unitPrice: wholePrice,
-      totalPrice: orderPrice,
-    };
-
     try {
-      // 로그인 회원이면 DB에 저장
+      // 로그인 여부 확인
+      const supabase = createClient();
+
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      // 비회원이면 장바구니에 저장하지 않고 로그인 안내 표시
+      if (!session) {
+        setDialog("login");
+        return;
+      }
+
+      const cartItem: CartItem = {
+        cartId: `${pizza.id}-${Date.now()}`,
+        pizzaId: pizza.id,
+        variantId: selectedVariant.id,
+        pizzaQuantity,
+        toppings: { ...selectedToppings },
+        sides: { ...selectedSides },
+        drinks: { ...selectedDrinks },
+        unitPrice: wholePrice,
+        totalPrice: orderPrice,
+      };
+
+      // 회원이면 DB에 저장
       const result = await addMemberCart(cartItem);
 
-      // 비회원이면 기존 localStorage에 저장
+      // 저장 대상이 아닌 경우 로그인 안내
       if (result === null) {
-        addToCart(cartItem);
+        setDialog("login");
+        return;
       }
 
       // 저장 성공 후 옵션 초기화
@@ -412,7 +404,10 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
       setSelectedSides({});
       setSelectedDrinks({});
 
-      window.alert("장바구니에 상품을 담았습니다.");
+      window.dispatchEvent(new Event("cart-updated"));
+
+      // 저장 완료 후 장바구니 이동 여부 확인
+      setDialog("cart");
     } catch (error) {
       console.error("장바구니 상품 추가 실패:", error);
       window.alert("장바구니에 상품을 담지 못했습니다. 다시 시도해 주세요.");
@@ -424,12 +419,21 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   return (
     <main className="min-h-screen bg-[#f7f7f5] px-4 py-8 text-black md:px-8">
       <div className="mx-auto max-w-7xl">
-        <Link
-          href="/"
-          className="mb-6 inline-block text-sm font-semibold text-black"
-        >
-          ← 메뉴 목록
-        </Link>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-block text-sm font-semibold text-black"
+          >
+            ← 메뉴 목록
+          </Link>
+
+          <Link
+            href="/cart"
+            className="rounded-lg border border-orange-500 px-4 py-2 text-sm font-bold text-orange-600 transition hover:bg-orange-50"
+          >
+            장바구니 바로가기
+          </Link>
+        </div>
 
         <header className="mb-8">
           <p className="text-sm font-bold text-orange-600">
@@ -445,14 +449,18 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
           <section className="space-y-5">
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <div className="flex flex-col gap-5 sm:flex-row">
-                <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-gray-100 text-sm font-semibold text-gray-500 sm:w-48">
-                  <Image
-                    src={pizza.image_url}
-                    alt={pizza.name}
-                    width={400}
-                    height={400}
-                    className="h-full w-full object-contain"
-                  />
+                <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-sm font-semibold text-gray-500 sm:w-48">
+                  {pizza.image_url?.trim() ? (
+                    <Image
+                      src={pizza.image_url}
+                      alt={pizza.name}
+                      width={400}
+                      height={400}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <span>이미지 준비 중</span>
+                  )}
                 </div>
 
                 <div className="flex flex-1 flex-col justify-center">
@@ -501,18 +509,15 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-black">{variant.size}</span>
-
                       {variant.id === selectedVariant.id && (
                         <span className="text-xs font-bold text-orange-600">
                           선택됨
                         </span>
                       )}
                     </div>
-
                     <p className="mt-2 text-sm font-semibold">
                       {variant.option}
                     </p>
-
                     <p className="mt-3 text-lg font-black">
                       {numberFormat(variant.price)}원
                     </p>
@@ -543,12 +548,10 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                       >
                         <div>
                           <p className="font-bold">{topping.name}</p>
-
                           <p className="mt-1 text-sm text-gray-600">
                             +{numberFormat(topping.price)}원 ·{" "}
                             {topping.weight_g}g
                           </p>
-
                           {topping.estimated_nutrients.length > 0 && (
                             <p className="mt-1 text-xs text-orange-700">
                               일부 영양값 추정치
@@ -564,11 +567,9 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                           >
                             −
                           </button>
-
                           <span className="w-4 text-center font-bold">
                             {quantity}
                           </span>
-
                           <button
                             type="button"
                             onClick={() => changeTopping(topping.id, 1)}
@@ -599,7 +600,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                     >
                       <div>
                         <p className="font-bold">{side.name}</p>
-
                         <p className="mt-1 text-sm text-gray-600">
                           {numberFormat(side.price)}원 · {side.total_weight_g}g
                         </p>
@@ -613,11 +613,9 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                         >
                           −
                         </button>
-
                         <span className="w-4 text-center font-bold">
                           {quantity}
                         </span>
-
                         <button
                           type="button"
                           onClick={() => changeSide(side.id, 1)}
@@ -647,14 +645,12 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                       <div>
                         <p className="font-bold">
                           {drink.name}
-
                           {drink.is_zero && (
                             <span className="ml-2 text-xs text-green-700">
                               ZERO
                             </span>
                           )}
                         </p>
-
                         <p className="mt-1 text-sm text-gray-600">
                           {drink.volume_ml}ml · {numberFormat(drink.price)}원
                         </p>
@@ -668,11 +664,9 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                         >
                           −
                         </button>
-
                         <span className="w-4 text-center font-bold">
                           {quantity}
                         </span>
-
                         <button
                           type="button"
                           onClick={() => changeDrink(drink.id, 1)}
@@ -700,9 +694,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 >
                   −
                 </button>
-
                 <span className="text-xl font-black">{pizzaQuantity}</span>
-
                 <button
                   type="button"
                   onClick={() => setPizzaQuantity((quantity) => quantity + 1)}
@@ -710,7 +702,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 >
                   +
                 </button>
-
                 <span className="text-sm text-gray-600">
                   피자 1판은 임시 {slices}조각 기준
                 </span>
@@ -718,27 +709,22 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
               <div className="mt-5 rounded-xl bg-orange-50 p-4">
                 <p className="font-bold">토핑 추가 전후</p>
-
                 <p className="mt-2 text-sm">
                   한 판 중량: {numberFormat(selectedVariant.total_weight_g)}g
                   {" → "}
                   {numberFormat(customizedWeight)}g
                 </p>
-
                 <p className="mt-1 text-sm">
                   한 판 열량: {numberFormat(pizzaNutrition.kcal)} kcal
                   {" → "}
                   {numberFormat(customizedPizzaNutrition.kcal)} kcal
                 </p>
-
                 <p className="mt-1 text-sm">
                   토핑 추가 금액: +{numberFormat(toppingPrice)}원
                 </p>
-
                 <p className="mt-1 text-sm">
                   사이드 포함 주문 중량: {numberFormat(orderWeight)}g
                 </p>
-
                 <p className="mt-1 text-sm">
                   음료 총용량: {numberFormat(drinkVolume)}ml
                 </p>
@@ -746,7 +732,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
               <div className="mt-5 flex items-center justify-between border-t pt-5">
                 <span className="font-bold">총 주문 금액</span>
-
                 <strong className="text-2xl font-black">
                   {numberFormat(orderPrice)}원
                 </strong>
@@ -761,10 +746,8 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   <p className="text-sm font-bold text-orange-600">
                     NUTRITION ANALYSIS
                   </p>
-
                   <h2 className="mt-1 text-xl font-black">예상 영양성분</h2>
                 </div>
-
                 <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold">
                   일반 기준
                 </span>
@@ -801,12 +784,10 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
               <div className="mb-5 rounded-xl bg-orange-50 p-4">
                 <p className="text-sm font-bold text-gray-700">총 열량</p>
-
                 <p className="mt-1 text-3xl font-black">
                   {numberFormat(displayedNutrition.kcal)}
                   <span className="ml-1 text-base">kcal</span>
                 </p>
-
                 <p className="mt-2 text-sm text-gray-700">
                   총중량 {numberFormat(displayedWeight)}g
                 </p>
@@ -821,7 +802,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                     <div key={row.key}>
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-sm font-bold">{row.label}</span>
-
                         <span className="text-sm font-bold">
                           {numberFormat(value)} {row.unit}
                         </span>
@@ -838,7 +818,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                         <span>
                           하루 기준 {numberFormat(row.daily)} {row.unit}
                         </span>
-
                         <span>{Math.round((value / row.daily) * 100)}%</span>
                       </div>
                     </div>
@@ -848,7 +827,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
               <div className="mt-6 rounded-xl border border-dashed border-gray-300 p-4">
                 <p className="font-bold">영양정보 안내</p>
-
                 <p className="mt-2 text-xs leading-5 text-gray-600">
                   영양성분은 등록된 JSON 데이터를 기준으로 계산합니다. 토핑에
                   추정 영양값이 포함된 경우 실제 수치와 차이가 발생할 수
@@ -874,7 +852,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                       <span>
                         토핑 · {item.name} × {selectedToppings[item.id]}
                       </span>
-
                       <strong>
                         {numberFormat(item.price * selectedToppings[item.id])}원
                       </strong>
@@ -886,7 +863,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                       <span>
                         사이드 · {item.name} × {selectedSides[item.id]}
                       </span>
-
                       <strong>
                         {numberFormat(item.price * selectedSides[item.id])}원
                       </strong>
@@ -898,7 +874,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                       <span>
                         음료 · {item.drink.name} × {item.quantity}
                       </span>
-
                       <strong>
                         {numberFormat(item.drink.price * item.quantity)}원
                       </strong>
@@ -910,7 +885,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               <div className="mt-5 border-t pt-4">
                 <div className="flex justify-between">
                   <span className="font-bold">최종 결제 예상 금액</span>
-
                   <strong className="text-xl font-black">
                     {numberFormat(orderPrice)}원
                   </strong>
@@ -922,7 +896,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   disabled={isAdding}
                   className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isAdding ? "장바구니 저장 중..." : "장바구니 담기"}
+                  {isAdding ? "확인 및 저장 중..." : "장바구니 담기"}
                 </button>
 
                 <p className="mt-2 text-xs text-gray-600">
@@ -933,6 +907,54 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
           </aside>
         </div>
       </div>
+
+      {/* 로그인 안내 / 장바구니 이동 확인 모달 */}
+      {dialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cart-dialog-title"
+            className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl"
+          >
+            <h2 id="cart-dialog-title" className="text-xl font-black">
+              {dialog === "login"
+                ? "로그인이 필요합니다"
+                : "장바구니에 담았습니다"}
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-gray-600">
+              {dialog === "login"
+                ? "장바구니를 이용하려면 로그인이 필요합니다. 로그인 페이지로 이동할까요?"
+                : "장바구니 페이지로 이동하시겠습니까?"}
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm font-bold text-gray-700 transition hover:bg-gray-100"
+              >
+                아니요
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (dialog === "login") {
+                    router.push("/login");
+                  } else {
+                    router.push("/cart");
+                  }
+                }}
+                className="flex-1 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
+              >
+                예
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
