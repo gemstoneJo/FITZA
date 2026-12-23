@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { PizzaVariant } from "../types/pizza";
 import { useEffect, useMemo, useState } from "react";
 import pizzaData from "../../data/Pizza.json";
+import Image from "next/image";
 
 const ITEMS_PER_PAGE = 3;
 const COMPARE_STORAGE_KEY = "fitza-compare";
@@ -313,7 +314,13 @@ export default function SearchResults({
                             className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
                             <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
-                              이미지
+                              <Image
+                                src={pizza.image_url}
+                                alt={pizza.name}
+                                width={64}
+                                height={64}
+                                className="h-full w-full object-contain"
+                              />
                             </div>
 
                             <div className="min-w-0">
@@ -478,7 +485,13 @@ export default function SearchResults({
               return (
                 <article key={pizza.id} className="rounded-lg border p-3">
                   <div className="mb-2 flex aspect-square items-center justify-center border bg-gray-100 text-sm text-gray-500">
-                    메뉴 사진
+                    <Image
+                      src={pizza.image_url}
+                      alt={pizza.name}
+                      width={400}
+                      height={400}
+                      className="h-full w-full object-contain"
+                    />
                   </div>
 
                   <div className="mb-3 flex gap-2 text-xs">
