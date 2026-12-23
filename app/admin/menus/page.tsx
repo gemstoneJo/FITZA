@@ -1,4 +1,4 @@
-import { getAdminMenus } from "@/lib/menus";
+import { getAdminMenus, countMenus, PAGE_SIZE } from "@/lib/menus";
 import styles from "@/app/admin/admin.module.css";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,19 +9,25 @@ export const instant = false;
 
 const number = new Intl.NumberFormat("ko-kr");
 
-export default async function AdminMenuspage() {
+type Props = { searchParams: Promise<{ q?: string; page?: string }> };
+
+export default async function AdminMenuspage({ searchParams }: Props) {
   return (
     <Suspense fallback={<p>관리자 권한 확인 중...</p>}>
-      <ProtectedMenusPage />
+      <ProtectedMenusPage searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ProtectedMenusPage() {
+async function ProtectedMenusPage({ searchParams }: Props) {
   // 관리자 권한 확인 후 상품 목록 조회.
   await requireAdmin();
+  const { q = "", page = "1" } = await searchParams;
+  const currentPage = Math.max(1, Number(page) || 1);
   // 데이터 조회
-  const menus = await getAdminMenus();
+  const menus = await getAdminMenus(q, currentPage);
+  const total = await countMenus(q);
+  const totalPages = Math.ceil(total / PAGE_SIZE);
   return (
     <main className={styles.dashboard}>
       <header>
@@ -33,7 +39,7 @@ async function ProtectedMenusPage() {
         <div className={styles.sectionHeader}>
           <div>
             <h2>상품 목록</h2>
-            <p>전체 {menus.length}개 · 가격은 기본 옵션 기준이에요.</p>
+            <p>전체 {total}개 · 가격은 기본 옵션 기준이에요.</p>
           </div>
           <Link
             href="/admin/menus/new"
@@ -43,8 +49,26 @@ async function ProtectedMenusPage() {
           </Link>
         </div>
 
+        <form className="my-4 flex gap-2">
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder="메뉴 검색"
+            aria-label="메뉴 검색"
+            className="min-h-11 flex-1 rounded-[14px] border px-4"
+          />
+          <button
+            type="submit"
+            className="min-h-11 rounded-[14px] bg-[#c2361b] px-4 font-bold text-white"
+          >
+            검색
+          </button>
+        </form>
+
         {/* 상품이 없을 때 안내 문구 */}
-        {menus.length === 0 && <p>등록된 상품이 없습니다.</p>}
+        {menus.length === 0 && (
+          <p>{q ? "검색 결과가 없습니다." : "등록된 메뉴가 없습니다."}</p>
+        )}
 
         <div className={styles.tableScroll}>
           <table className={styles.orderTable}>
@@ -88,6 +112,31 @@ async function ProtectedMenusPage() {
             </tbody>
           </table>
         </div>
+        <nav className="mt-4 flex items-center justify-center gap-4">
+          {currentPage > 1 && (
+            <Link
+              href={{
+                pathname: "/admin/menus",
+                query: { q, page: currentPage - 1 },
+              }}
+            >
+              이전
+            </Link>
+          )}
+          <span>
+            {currentPage} / {totalPages}
+          </span>
+          {currentPage < totalPages && (
+            <Link
+              href={{
+                pathname: "/admin/menus",
+                query: { q, page: currentPage + 1 },
+              }}
+            >
+              다음
+            </Link>
+          )}
+        </nav>
       </section>
     </main>
   );
