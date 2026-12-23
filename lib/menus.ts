@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
-import { AdminMenu } from "./types";
+import { AdminMenu, AdminMenuEdit } from "./types";
 
 export const PAGE_SIZE = 10;
 
@@ -8,6 +8,7 @@ export const PAGE_SIZE = 10;
 export async function getAdminMenus(
   q: string,
   page: number,
+  brand: string,
 ): Promise<AdminMenu[]> {
   // 디비에 접속하자
   await connection();
@@ -26,7 +27,7 @@ export async function getAdminMenus(
     FROM menus m
     JOIN menu_variants d ON d.variant_id = m.default_variant_id -- 기본 메뉴
     LEFT JOIN menu_variants v ON v.menu_id = m.menu_id
-    WHERE m.name ILIKE $1
+    WHERE m.name ILIKE $1 AND ($4 = '' OR m.brand = $4)
     GROUP BY m.menu_id,
          m.name,
          m.brand,
@@ -35,21 +36,35 @@ export async function getAdminMenus(
          m.status,
          m.stock,
          m.image_url
-    ORDER BY price DESC,
-         m.name, m.menu_id
+    ORDER BY price DESC, m.name, m.menu_id
     LIMIT $2 OFFSET $3;`,
-    [`%${q}%`, PAGE_SIZE, (page - 1) * 10],
+    [`%${q}%`, PAGE_SIZE, (page - 1) * PAGE_SIZE, brand],
   );
   return adminMenus.rows;
 }
 
-// ILIKE -> 검색 기능 시에 나와 비슷한 검색어 전부 검색 ex) 치즈라고 검색 시에 치즈피자, 콰트로 치츠 피자, 치즈 토핑 다 들어옴
-
-export async function countMenus(q: string): Promise<number> {
+// 페이지 수 세서 페이지 네이션 지정
+export async function countMenus(q: string, brand: string): Promise<number> {
   await connection();
   const result = await pool.query<{ total: string }>(
-    `SELECT COUNT(*) AS total FROM menus WHERE name ILIKE $1`,
-    [`%${q}%`],
+    `SELECT COUNT(*) AS total FROM menus
+     WHERE name ILIKE $1 AND ($2 = '' OR brand = $2)`,
+    [`%${q}%`, brand],
   );
   return Number(result.rows[0].total);
+}
+
+// 관리자 상품 수정 함수 생성
+export async function getAdminMenu(
+  menu_id: string,
+): Promise<AdminMenuEdit | null> {
+  await connection();
+  const result = await pool.query<AdminMenuEdit>(
+    `SELECT m.menu_id, m.name, m.description, d.price, m.status, m.stock
+     FROM menus m
+     JOIN menu_variants d ON d.variant_id = m.default_variant_id
+     WHERE m.menu_id = $1`,
+    [menu_id],
+  );
+  return result.rows[0] ?? null;
 }
