@@ -25,6 +25,8 @@ type Nutrition = {
 type Basis = "slice" | "whole" | "order";
 type DialogType = "login" | "cart" | null;
 
+const PENDING_CART_KEY = "fitza-pending-cart";
+
 const numberFormat = (value: number) =>
   Math.round(value).toLocaleString("ko-KR");
 
@@ -141,6 +143,76 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     setSelectedDrinks({});
   }, [pizza.id, pizza.default_variant_id]);
 
+  // 로그인 후 장바구니 자동 추가
+  useEffect(() => {
+    let isMounted = true;
+
+    async function resumePendingCart() {
+      const params = new URLSearchParams(window.location.search);
+
+      if (params.get("resumeCart") !== "1") return;
+
+      const saved = sessionStorage.getItem(PENDING_CART_KEY);
+
+      if (!saved) return;
+
+      sessionStorage.removeItem(PENDING_CART_KEY);
+
+      try {
+        const cartItem = JSON.parse(saved) as CartItem;
+
+        const supabase = createClient();
+
+        const {
+          data: { session },
+          error,
+        } = await supabase.auth.getSession();
+
+        if (error) throw error;
+
+        if (!session) {
+          sessionStorage.setItem(PENDING_CART_KEY, saved);
+
+          if (isMounted) {
+            window.alert(
+              "로그인 상태를 확인할 수 없습니다. 다시 로그인해 주세요.",
+            );
+          }
+          return;
+        }
+
+        const result = await addMemberCart(cartItem);
+
+        if (!isMounted) return;
+
+        if (result === null) {
+          sessionStorage.setItem(PENDING_CART_KEY, saved);
+          window.alert("장바구니 인증에 실패했습니다. 다시 로그인해 주세요.");
+          return;
+        }
+
+        window.dispatchEvent(new Event("cart-updated"));
+
+        window.history.replaceState({}, "", window.location.pathname);
+
+        setDialog("cart");
+      } catch (error) {
+        console.error("로그인 후 장바구니 자동 추가 실패:", error);
+
+        if (isMounted) {
+          sessionStorage.setItem(PENDING_CART_KEY, saved);
+          window.alert("장바구니 자동 추가에 실패했습니다.");
+        }
+      }
+    }
+
+    void resumePendingCart();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const selectedVariant =
     pizza.variants.find((item) => item.id === variantId) ?? pizza.variants[0];
 
@@ -148,15 +220,12 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     return <p className="p-10 text-black">피자 옵션을 찾을 수 없습니다.</p>;
   }
 
-  // 현재 JSON에는 피자 조각 수 정보가 없어 임시로 8조각 기준 적용
   const slices = 8;
 
-  // 전체 피자에 공통으로 적용되는 토핑
   const availableToppings = pizzaData.toppings.filter(
     (item) => item.scope === "all_pizzas",
   );
 
-  // 현재 JSON에는 사이드 브랜드 구분이 없어 전체 사이드 표시
   const availableSides = pizzaData.sides;
   const availableDrinks = pizzaData.drinks;
 
@@ -170,71 +239,58 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
   const selectedDrinkItems = availableDrinks.flatMap((drink) => {
     const quantity = selectedDrinks[drink.id] ?? 0;
-
     if (quantity <= 0) return [];
-
     return [{ drink, quantity }];
   });
 
-  // 토핑 가격
   const toppingPrice = selectedToppingItems.reduce(
     (sum, item) => sum + item.price * (selectedToppings[item.id] ?? 0),
     0,
   );
 
-  // 토핑 중량
   const toppingWeight = selectedToppingItems.reduce(
     (sum, item) => sum + item.weight_g * (selectedToppings[item.id] ?? 0),
     0,
   );
 
-  // 토핑 영양성분
   const toppingNutrition = selectedToppingItems.reduce((sum, item) => {
     const quantity = selectedToppings[item.id] ?? 0;
     addNutrition(sum, normalizeNutrition(item.per_addition), quantity);
     return sum;
   }, emptyNutrition());
 
-  // 사이드 가격
   const sidePrice = selectedSideItems.reduce(
     (sum, item) => sum + item.price * selectedSides[item.id],
     0,
   );
 
-  // 사이드 중량
   const sideWeight = selectedSideItems.reduce(
     (sum, item) => sum + item.total_weight_g * selectedSides[item.id],
     0,
   );
 
-  // 사이드 영양성분
   const sideNutrition = selectedSideItems.reduce((sum, item) => {
     addNutrition(sum, normalizeNutrition(item.whole), selectedSides[item.id]);
     return sum;
   }, emptyNutrition());
 
-  // 음료 가격
   const drinkPrice = selectedDrinkItems.reduce(
     (sum, item) => sum + item.drink.price * item.quantity,
     0,
   );
 
-  // 음료 용량 (ml)
   const drinkVolume = selectedDrinkItems.reduce(
     (sum, item) => sum + item.drink.volume_ml * item.quantity,
     0,
   );
 
-  // 음료 영양성분
   const drinkNutrition = selectedDrinkItems.reduce((sum, item) => {
     addNutrition(sum, normalizeNutrition(item.drink.whole), item.quantity);
     return sum;
   }, emptyNutrition());
 
-  // 기본 피자 영양성분
   const pizzaNutrition = normalizeNutrition(selectedVariant.whole);
 
-  // 토핑 추가 후 피자 영양성분
   const customizedPizzaNutrition: Nutrition = {
     kcal: pizzaNutrition.kcal + toppingNutrition.kcal,
     carbs_g: pizzaNutrition.carbs_g + toppingNutrition.carbs_g,
@@ -246,26 +302,17 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     sugar_g: pizzaNutrition.sugar_g + toppingNutrition.sugar_g,
   };
 
-  // 피자 한 판 중량
   const customizedWeight = selectedVariant.total_weight_g + toppingWeight;
-
-  // 피자 한 판 가격
   const wholePrice = selectedVariant.price + toppingPrice;
-
-  // 전체 주문 가격
   const orderPrice = wholePrice * pizzaQuantity + sidePrice + drinkPrice;
-
-  // 전체 주문 중량 (음료 용량은 g으로 환산하지 않음)
   const orderWeight = customizedWeight * pizzaQuantity + sideWeight;
 
-  // 전체 주문 영양성분
   const orderNutrition = emptyNutrition();
 
   addNutrition(orderNutrition, customizedPizzaNutrition, pizzaQuantity);
   addNutrition(orderNutrition, sideNutrition);
   addNutrition(orderNutrition, drinkNutrition);
 
-  // 영양성분 표시 기준
   const displayedNutrition =
     basis === "slice"
       ? {
@@ -282,7 +329,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         ? customizedPizzaNutrition
         : orderNutrition;
 
-  // 중량 표시 기준
   const displayedWeight =
     basis === "slice"
       ? customizedWeight / slices
@@ -304,49 +350,37 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     { label: "나트륨", key: "sodium_mg" as const, unit: "mg", daily: 2000 },
   ];
 
-  // 토핑 수량 변경
   function changeTopping(id: string, change: number) {
     setSelectedToppings((previous) => {
       const next = { ...previous };
       const quantity = (next[id] ?? 0) + change;
 
-      if (quantity <= 0) {
-        delete next[id];
-      } else {
-        next[id] = quantity;
-      }
+      if (quantity <= 0) delete next[id];
+      else next[id] = quantity;
 
       return next;
     });
   }
 
-  // 사이드 수량 변경
   function changeSide(id: string, change: number) {
     setSelectedSides((previous) => {
       const next = { ...previous };
       const quantity = (next[id] ?? 0) + change;
 
-      if (quantity <= 0) {
-        delete next[id];
-      } else {
-        next[id] = quantity;
-      }
+      if (quantity <= 0) delete next[id];
+      else next[id] = quantity;
 
       return next;
     });
   }
 
-  // 음료 수량 변경
   function changeDrink(id: string, change: number) {
     setSelectedDrinks((previous) => {
       const next = { ...previous };
       const quantity = (next[id] ?? 0) + change;
 
-      if (quantity <= 0) {
-        delete next[id];
-      } else {
-        next[id] = quantity;
-      }
+      if (quantity <= 0) delete next[id];
+      else next[id] = quantity;
 
       return next;
     });
@@ -359,22 +393,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     setIsAdding(true);
 
     try {
-      // 로그인 여부 확인
-      const supabase = createClient();
-
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession();
-
-      if (error) throw error;
-
-      // 비회원이면 장바구니에 저장하지 않고 로그인 안내 표시
-      if (!session) {
-        setDialog("login");
-        return;
-      }
-
       const cartItem: CartItem = {
         cartId: `${pizza.id}-${Date.now()}`,
         pizzaId: pizza.id,
@@ -387,16 +405,30 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         totalPrice: orderPrice,
       };
 
-      // 회원이면 DB에 저장
-      const result = await addMemberCart(cartItem);
+      const supabase = createClient();
 
-      // 저장 대상이 아닌 경우 로그인 안내
-      if (result === null) {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      // 비회원: 선택한 상품 저장 후 로그인 질문 모달 표시
+      if (!session) {
+        sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify(cartItem));
+
         setDialog("login");
         return;
       }
 
-      // 저장 성공 후 옵션 초기화
+      const result = await addMemberCart(cartItem);
+
+      if (result === null) {
+        window.alert("로그인 인증을 확인할 수 없습니다. 다시 로그인해 주세요.");
+        return;
+      }
+
       setVariantId(pizza.default_variant_id);
       setPizzaQuantity(1);
       setBasis("slice");
@@ -405,8 +437,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
       setSelectedDrinks({});
 
       window.dispatchEvent(new Event("cart-updated"));
-
-      // 저장 완료 후 장바구니 이동 여부 확인
       setDialog("cart");
     } catch (error) {
       console.error("장바구니 상품 추가 실패:", error);
@@ -932,7 +962,13 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
             <div className="mt-6 flex gap-3">
               <button
                 type="button"
-                onClick={() => setDialog(null)}
+                onClick={() => {
+                  if (dialog === "login") {
+                    sessionStorage.removeItem(PENDING_CART_KEY);
+                  }
+
+                  setDialog(null);
+                }}
                 className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm font-bold text-gray-700 transition hover:bg-gray-100"
               >
                 아니요
@@ -942,7 +978,13 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 type="button"
                 onClick={() => {
                   if (dialog === "login") {
-                    router.push("/login");
+                    const next = `${window.location.pathname}?resumeCart=1`;
+
+                    // 로그인 페이지로 이동하기 전에 기존 모달 닫기
+                    setDialog(null);
+
+                    // 새 페이지로 이동해 이전 모달 상태 초기화
+                    window.location.href = `/login?next=${encodeURIComponent(next)}`;
                   } else {
                     router.push("/cart");
                   }
