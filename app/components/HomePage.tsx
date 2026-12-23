@@ -733,9 +733,12 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               {search ? "검색 결과" : "인기 메뉴"}
             </h2>
 
-            <p className="text-sm text-gray-500">
-              판매 수량 기준 · 가격은 한 판, 열량은 한 조각 기준
-            </p>
+            {/* 인기순일 때만 안내 문구 표시 */}
+            {sort === "popular" && (
+              <p className="text-sm text-gray-500">
+                판매 수량 기준 · 가격은 한 판, 열량은 한 조각 기준
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
@@ -1153,13 +1156,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                 </button>
               ))}
             </div>
-
-            <a
-              href="#comparison"
-              className="border px-5 py-3 text-sm hover:bg-gray-100"
-            >
-              브랜드 영양 비교하기
-            </a>
           </div>
         </section>
       </main>
