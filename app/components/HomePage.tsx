@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCart, saveCart } from "../lib/cart";
+import { getCart, saveCart } from "../../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";

@@ -5,7 +5,7 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import pizzaData from "../../data/Pizza.json";
-import { getCart, saveCart } from "../lib/cart";
+import { getCart, saveCart } from "../../lib/cart";
 import type { CartItem } from "../types/cart";
 
 type Pizza = (typeof pizzaData.items)[number];

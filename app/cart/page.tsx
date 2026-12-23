@@ -1,11 +1,10 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import pizzaData from "../../data/Pizza.json";
-import { getCart, saveCart } from "../lib/cart";
+import { getCart, saveCart } from "../../lib/cart";
 import {
   getMemberCart,
   removeMemberCart,

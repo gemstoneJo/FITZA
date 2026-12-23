@@ -1,4 +1,4 @@
-import type { CartItem } from "../types/cart";
+import type { CartItem } from "../app/types/cart";
 
 const CART_STORAGE_KEY = "fitza-cart";
 
