@@ -6,6 +6,8 @@ import orderData from "../../data/fitza-demo-orders-500.json";
 import styles from "./admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 
+export const instant = false;
+
 const dayInKorea = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Seoul",
   year: "numeric",

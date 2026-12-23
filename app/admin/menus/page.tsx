@@ -3,6 +3,9 @@ import styles from "@/app/admin/admin.module.css";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import Image from "next/image";
+
+export const instant = false;
 
 const number = new Intl.NumberFormat("ko-kr");
 
@@ -54,6 +57,7 @@ async function ProtectedMenusPage() {
                 <th>가격</th>
                 <th>상태</th>
                 <th>재고</th>
+                <th>사진</th>
               </tr>
             </thead>
             <tbody>
@@ -66,6 +70,19 @@ async function ProtectedMenusPage() {
                   <td>{number.format(menu.price)}원</td>
                   <td>{menu.status}</td>
                   <td>{menu.stock ?? "Null"}</td>
+                  <td>
+                    {menu.image_url ? (
+                      <Image
+                        src={menu.image_url}
+                        alt={menu.name}
+                        width={56}
+                        height={56}
+                        className="h-14 w-14 object-contain"
+                      />
+                    ) : (
+                      "사진 없음"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
