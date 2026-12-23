@@ -1,6 +1,8 @@
 import { getAdminMenus } from "@/lib/menus";
 import styles from "@/app/admin/admin.module.css";
 import Link from "next/link";
+import { Suspense } from "react";
+import { requireAdmin } from "@/lib/auth";
 import Image from "next/image";
 
 export const instant = false;
@@ -8,6 +10,16 @@ export const instant = false;
 const number = new Intl.NumberFormat("ko-kr");
 
 export default async function AdminMenuspage() {
+  return (
+    <Suspense fallback={<p>관리자 권한 확인 중...</p>}>
+      <ProtectedMenusPage />
+    </Suspense>
+  );
+}
+
+async function ProtectedMenusPage() {
+  // 관리자 권한 확인 후 상품 목록 조회.
+  await requireAdmin();
   // 데이터 조회
   const menus = await getAdminMenus();
   return (
