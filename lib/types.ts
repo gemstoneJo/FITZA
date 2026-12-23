@@ -11,3 +11,13 @@ export type AdminMenu = {
   stock: number | null;
   image_url: string | null;
 };
+
+// 상품 수정 타입 지정
+export type AdminMenuEdit = {
+  menu_id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  status: string;
+  stock: number | null;
+};

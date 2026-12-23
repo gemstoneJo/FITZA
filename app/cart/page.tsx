@@ -94,13 +94,9 @@ export default function CartPage() {
     loadCart();
   }, []);
 
-  // 이전 페이지로 이동
+  // 메인 홈페이지로 이동
   function handleGoBack() {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push("/");
-    }
+    router.push("/");
   }
 
   // 장바구니 변경 내용을 저장
@@ -503,7 +499,7 @@ export default function CartPage() {
                         />
 
                         <div className="flex h-28 w-full shrink-0 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-400 sm:w-32">
-                          {pizza ? (
+                          {pizza?.image_url?.trim() ? (
                             <Image
                               src={pizza.image_url}
                               alt={pizza.name}

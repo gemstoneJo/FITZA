@@ -6,6 +6,8 @@ import Link from "next/link";
 import Script from "next/script";
 import pizzaData from "../../data/Pizza.json";
 import { getCart, saveCart } from "../../lib/cart";
+import { removeMemberCart } from "../cart/actions";
+import { createClient } from "@/lib/supabase/client";
 import type { CartItem } from "../types/cart";
 
 type Pizza = (typeof pizzaData.items)[number];
@@ -56,6 +58,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<"card" | "easy">("card");
   const [isPostcodeLoaded, setIsPostcodeLoaded] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
 
   // 주문할 상품 불러오기
   useEffect(() => {
@@ -158,7 +161,7 @@ export default function CheckoutPage() {
   }
 
   // 결제하기
-  function handlePayment(event: FormEvent<HTMLFormElement>) {
+  async function handlePayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (checkoutItems.length === 0) {
@@ -166,16 +169,57 @@ export default function CheckoutPage() {
       return;
     }
 
-    const orderedIds = checkoutItems.map((item) => item.cartId);
+    if (isPaying) {
+      return;
+    }
 
-    const remainingCart = getCart().filter(
-      (item) => !orderedIds.includes(item.cartId),
-    );
+    setIsPaying(true);
 
-    saveCart(remainingCart);
-    sessionStorage.removeItem("fitza-checkout");
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-    setIsPaid(true);
+      if (authError) {
+        throw authError;
+      }
+
+      if (user) {
+        // 회원: 결제한 상품만 DB 장바구니에서 삭제
+        const results = await Promise.all(
+          checkoutItems.map((item) => removeMemberCart(item.cartId)),
+        );
+
+        if (results.some((result) => !result)) {
+          throw new Error("회원 장바구니 상품 삭제에 실패했습니다.");
+        }
+      } else {
+        // 비회원: 결제한 상품만 localStorage 장바구니에서 삭제
+        const orderedIds = checkoutItems.map((item) => item.cartId);
+
+        const remainingCart = getCart().filter(
+          (item) => !orderedIds.includes(item.cartId),
+        );
+
+        saveCart(remainingCart);
+      }
+
+      // 주문 정보 삭제
+      sessionStorage.removeItem("fitza-checkout");
+
+      // 장바구니 수량 갱신 이벤트
+      window.dispatchEvent(new Event("cart-updated"));
+
+      // 결제 완료 화면 표시
+      setIsPaid(true);
+    } catch (error) {
+      console.error("결제 처리 실패:", error);
+      alert("결제 처리 중 문제가 발생했습니다. 다시 시도해 주세요.");
+    } finally {
+      setIsPaying(false);
+    }
   }
 
   // 상품 정보가 준비되지 않은 경우
@@ -216,6 +260,7 @@ export default function CheckoutPage() {
           console.error("주소 검색 서비스를 불러오지 못했습니다.");
         }}
       />
+
       {/* 페이지 제목 */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -601,9 +646,12 @@ export default function CheckoutPage() {
 
                 <button
                   type="submit"
-                  className="mt-6 w-full rounded-xl bg-black px-5 py-4 font-bold text-white transition hover:bg-gray-800"
+                  disabled={isPaying}
+                  className="mt-6 w-full rounded-xl bg-black px-5 py-4 font-bold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
                 >
-                  {formatPrice(totalPrice)} 결제하기
+                  {isPaying
+                    ? "결제 처리 중..."
+                    : `${formatPrice(totalPrice)} 결제하기`}
                 </button>
 
                 <p className="mt-3 text-center text-xs leading-5 text-gray-400">
