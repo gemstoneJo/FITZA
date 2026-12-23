@@ -4,11 +4,15 @@ import { pool } from "@/lib/db";
 import { DatabaseError } from "pg";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
 
 export async function createMenu(
   prevState: string,
   formData: FormData,
 ): Promise<string> {
+  // 관리자 권한 확인 후 상품 등록 요청 처리
+  await requireAdmin();
+
   const menu_id = String(formData.get("menu_id") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
   const brand = String(formData.get("brand") ?? "").trim();

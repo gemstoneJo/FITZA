@@ -1,8 +1,20 @@
 import styles from "../../admin.module.css";
 import { createMenu } from "../actions";
 import MenuForm from "./MenuForm";
+import { Suspense } from "react";
+import { requireAdmin } from "@/lib/auth";
 
 export default function NewMenuPage() {
+  return (
+    <Suspense fallback={<p>관리자 권한 확인 중...</p>}>
+      <ProtectedNewMenuPage />
+    </Suspense>
+  );
+}
+
+async function ProtectedNewMenuPage() {
+  // 관리자 권한 확인 후 상품 등록 화면 표시.
+  await requireAdmin();
   return (
     <main className={styles.dashboard}>
       <h1>상품 등록</h1>
