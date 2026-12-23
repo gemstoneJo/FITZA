@@ -48,7 +48,7 @@ FITZA는 ‘FIT’과 ‘PIZZA’의 합성어로, 개인의 취향과 영양 �
 | 일반 회원   | user@fitza.com  | fitza-demo-1234 |                 |
 | 시연용 회원 | demo@fitza.com  | fitza-demo-1234 | 인바디 샘플 2건 |
 | 테스트      | test1@fitza.com | test1234        | 개발 테스트용   |
-| 관리자      | admin@fitza.com | 팀채팅 참고     | role = ADMIN    |
+| 관리자      | admin@fitza.com | fitza-demo-1234 | role = ADMIN    |
 
 - 로그인 화면의 "시연용 계정" 버튼으로 일반·시연용 회원은 바로 로그인할 수 있어요.
 - 데이터 SQL: `fitza_DB_schema/seed_accounts.sql`
