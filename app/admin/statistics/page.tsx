@@ -1,8 +1,20 @@
 import orderData from "../../../data/fitza-demo-orders-500.json";
 import StatisticsView from "./statistics-view";
 import menuData from "../../../data/Pizza.json";
+import { Suspense } from "react";
+import { requireAdmin } from "@/lib/auth";
 
 export default function AdminStatisticsPage() {
+  return (
+    <Suspense fallback={<p>관리자 권한 확인 중...</p>}>
+      <ProtectedStatisticsPage />
+    </Suspense>
+  );
+}
+
+async function ProtectedStatisticsPage() {
+  // 관리자 권한 확인 후 통계 집계.
+  await requireAdmin();
   const daily = new Map<
     string,
     {

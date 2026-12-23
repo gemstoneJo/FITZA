@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
 
 export type LoginState = { error?: string; email?: string };
 
@@ -24,13 +25,14 @@ export async function login(
     // 이메일이 없는지, 비번이 틀렸는지 구분해서 알려주지 않음(보안상 같은 문구)
     return { error: "이메일 또는 비밀번호가 맞지 않아요.", email };
   }
-
+  revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next")));
 }
 
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  revalidatePath("/", "layout"); // 모든 페이지의 저장된 화면 버리기
   redirect("/");
 }
 
@@ -56,6 +58,6 @@ export async function demoLogin(formData: FormData) {
   });
   if (error)
     throw new Error("시연용 계정이 아직 없어요. 8번에서 먼저 만들어주세요.");
-
+  revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next")));
 }

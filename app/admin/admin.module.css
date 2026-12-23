@@ -551,3 +551,54 @@
   font-weight: 700;
   text-shadow: 0 1px 2px #0008;
 }
+
+.deniedBack {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 12px 24px;
+  border-radius: 12px;
+  background: var(--primary, #c2361b);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* 접근 제한 화면 중앙 정렬 */
+.deniedPage {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #f8f8f8;
+}
+
+.deniedCard {
+  width: 100%;
+  max-width: 480px;
+  padding: 48px 32px;
+  background: white;
+  border: 1px solid #e5e5e5;
+  border-radius: 20px;
+  text-align: center;
+}
+
+.deniedBadge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: #fce9e5;
+  color: #c2361b;
+  font-weight: 700;
+}
+
+.deniedCard h1 {
+  margin-top: 20px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.deniedCard p {
+  margin-top: 12px;
+  color: #666;
+  font-size: 14px;
+}

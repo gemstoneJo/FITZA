@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { addToCart } from "../../lib/cart";
+import { addToCart } from "../../../lib/cart";
 import { addMemberCart } from "../../cart/actions";
-import { getRecentStorageKey } from "../../lib/recentlyViewed";
+import { getRecentStorageKey } from "../../../lib/recentlyViewed";
 import type { CartItem } from "../../types/cart";
 import pizzaData from "../../../data/Pizza.json";
 
