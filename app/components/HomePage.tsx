@@ -11,7 +11,8 @@ import pizzaData from "../../data/Pizza.json";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
-const COMPARE_STORAGE_KEY = "fitza-compare";
+const GUEST_COMPARE_STORAGE_KEY = "fitza-compare-guest";
+const COMPARE_STORAGE_PREFIX = "fitza-compare-";
 const MAX_RECENT = 10;
 const RECENT_STORAGE_PREFIX = "fitza-recently-viewed-";
 
@@ -30,6 +31,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareLoaded, setCompareLoaded] = useState(false);
+  const [compareStorageKey, setCompareStorageKey] = useState(
+    GUEST_COMPARE_STORAGE_KEY,
+  );
 
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [recentLoaded, setRecentLoaded] = useState(false);
@@ -41,8 +45,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   // 장바구니 동기화 중복 실행 방지
   const cartSyncPromise = useRef<Promise<void> | null>(null);
 
-  // 최근 본 상품 비동기 조회 순서 관리
+  // 최근 본 상품 및 비교 상품 비동기 조회 순서 관리
   const recentRequestId = useRef(0);
+  const compareRequestId = useRef(0);
 
   const products = pizzaData.items;
 
@@ -134,49 +139,48 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   }, []);
 
   // 최근 본 상품 불러오기
-  async function loadRecentProducts() {
+  async function loadRecentProducts(userId?: string | null) {
     const requestId = ++recentRequestId.current;
+    setRecentLoaded(false);
 
     try {
-      const supabase = createClient();
+      let currentUserId = userId;
 
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser();
+      // userId가 전달되지 않은 최초 접속/새로고침 상황에서는 로그인 상태 확인
+      if (currentUserId === undefined) {
+        const supabase = createClient();
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser();
 
-      // 더 최근에 시작된 조회가 있다면 이전 조회 결과 무시
-      if (requestId !== recentRequestId.current) return;
-
-      // 로그아웃 상태라면 최근 본 상품 표시하지 않음
-      if (error || !user) {
-        setRecentIds([]);
-        return;
+        currentUserId = error ? null : (user?.id ?? null);
       }
 
-      // 로그인한 계정의 최근 본 상품만 불러오기
-      const storageKey = `${RECENT_STORAGE_PREFIX}${user.id}`;
+      if (requestId !== recentRequestId.current) return;
+
+      const storageKey = currentUserId
+        ? `${RECENT_STORAGE_PREFIX}${currentUserId}`
+        : "fitza-recently-viewed-guest";
+
       const saved = localStorage.getItem(storageKey);
+      let validIds: string[] = [];
 
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
 
         if (Array.isArray(parsed)) {
-          const validIds = parsed.filter(
+          validIds = parsed.filter(
             (id): id is string =>
               typeof id === "string" &&
               products.some((pizza) => pizza.id === id),
           );
-
-          const uniqueIds = Array.from(new Set(validIds));
-
-          setRecentIds(uniqueIds.slice(0, MAX_RECENT));
-        } else {
-          setRecentIds([]);
         }
-      } else {
-        setRecentIds([]);
       }
+
+      if (requestId !== recentRequestId.current) return;
+
+      setRecentIds(Array.from(new Set(validIds)).slice(0, MAX_RECENT));
     } catch (error) {
       console.error("최근 본 상품 불러오기 실패:", error);
 
@@ -190,131 +194,140 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     }
   }
 
-  // 비교 상품 불러오기
-  useEffect(() => {
+  // 비교 상품 불러오기: 비회원과 회원 계정별 저장소 분리
+  async function loadCompareProducts(userId?: string | null) {
+    const requestId = ++compareRequestId.current;
+    setCompareLoaded(false);
+
+    let storageKey = GUEST_COMPARE_STORAGE_KEY;
+
     try {
-      const saved = localStorage.getItem(COMPARE_STORAGE_KEY);
+      // 기존 공용 비교 목록은 비회원 목록으로 한 번만 이전
+      const oldCompareIds = localStorage.getItem("fitza-compare");
+
+      if (
+        oldCompareIds !== null &&
+        localStorage.getItem(GUEST_COMPARE_STORAGE_KEY) === null
+      ) {
+        localStorage.setItem(GUEST_COMPARE_STORAGE_KEY, oldCompareIds);
+      }
+
+      if (oldCompareIds !== null) {
+        localStorage.removeItem("fitza-compare");
+      }
+
+      let currentUserId = userId;
+
+      if (currentUserId === undefined) {
+        const supabase = createClient();
+        const {
+          data: { user },
+          error,
+        } = await supabase.auth.getUser();
+
+        currentUserId = error ? null : (user?.id ?? null);
+      }
+
+      if (requestId !== compareRequestId.current) return;
+
+      storageKey = currentUserId
+        ? `${COMPARE_STORAGE_PREFIX}${currentUserId}`
+        : GUEST_COMPARE_STORAGE_KEY;
+
+      const saved = localStorage.getItem(storageKey);
+      let validIds: string[] = [];
 
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
 
         if (Array.isArray(parsed)) {
-          const validIds = parsed.filter(
+          validIds = parsed.filter(
             (id): id is string =>
               typeof id === "string" &&
               products.some((pizza) => pizza.id === id),
           );
-
-          setCompareIds(validIds.slice(0, MAX_COMPARE));
         }
       }
-    } catch {
-      localStorage.removeItem(COMPARE_STORAGE_KEY);
-    }
 
-    setCompareLoaded(true);
-  }, [products]);
+      if (requestId !== compareRequestId.current) return;
+
+      setCompareStorageKey(storageKey);
+      setCompareIds(Array.from(new Set(validIds)).slice(0, MAX_COMPARE));
+      setCompareLoaded(true);
+    } catch (error) {
+      console.error("비교 상품 불러오기 실패:", error);
+
+      if (requestId === compareRequestId.current) {
+        setCompareStorageKey(storageKey);
+        setCompareIds([]);
+        setCompareLoaded(true);
+      }
+    }
+  }
 
   // 비교 상품 저장
   useEffect(() => {
     if (!compareLoaded) return;
 
-    localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
-  }, [compareIds, compareLoaded]);
+    localStorage.setItem(compareStorageKey, JSON.stringify(compareIds));
+  }, [compareIds, compareLoaded, compareStorageKey]);
+
+  // 최초 접속 시 현재 로그인 상태에 맞는 비교 상품 불러오기
+  useEffect(() => {
+    void loadCompareProducts();
+  }, [products]);
 
   // 최근 본 상품 및 로그인 상태 변경 감지
   useEffect(() => {
+    const supabase = createClient();
+
     const handleRecentUpdate = () => {
       void loadRecentProducts();
     };
 
-    // 최초 실행: 현재 로그인 상태의 최근 본 상품 불러오기
-    // INITIAL_SESSION은 기록을 삭제하지 않고 기존 기록을 유지함
     void loadRecentProducts();
 
     window.addEventListener("recently-viewed-updated", handleRecentUpdate);
 
-    const supabase = createClient();
-
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // 로그아웃하면 모든 계정의 최근 본 상품 기록 초기화
+      if (event === "SIGNED_IN") {
+        const userId = session?.user.id ?? null;
+
+        setRecentOpen(false);
+        void loadRecentProducts(userId);
+        void loadCompareProducts(userId);
+        return;
+      }
+
       if (event === "SIGNED_OUT") {
-        recentRequestId.current += 1;
-
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const key = localStorage.key(i);
-
-          if (key?.startsWith(RECENT_STORAGE_PREFIX)) {
-            localStorage.removeItem(key);
-          }
-        }
-
-        localStorage.removeItem("fitza-recently-viewed-guest");
-
-        setRecentIds([]);
-        setRecentLoaded(true);
         setRecentOpen(false);
-
-        return;
-      }
-
-      // 새로 로그인하면 해당 계정의 이전 기록을 초기화
-      if (event === "SIGNED_IN" && session?.user) {
-        recentRequestId.current += 1;
-
-        const storageKey = `${RECENT_STORAGE_PREFIX}${session.user.id}`;
-
-        localStorage.removeItem(storageKey);
-
-        setRecentIds([]);
-        setRecentLoaded(true);
-        setRecentOpen(false);
-
-        return;
-      }
-
-      // 최초 세션 확인 및 토큰 갱신에서는 기록을 삭제하지 않음
-      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
-        return;
-      }
-
-      // 로그인 사용자의 정보 변경 등 다른 인증 이벤트에서는
-      // 현재 계정의 최근 본 상품을 다시 불러옴
-      if (session?.user) {
-        void loadRecentProducts();
-      } else {
-        recentRequestId.current += 1;
-        setRecentIds([]);
-        setRecentLoaded(true);
-        setRecentOpen(false);
+        void loadRecentProducts(null);
+        void loadCompareProducts(null);
+        window.dispatchEvent(new Event("cart-updated"));
       }
     });
 
     return () => {
       window.removeEventListener("recently-viewed-updated", handleRecentUpdate);
-
       subscription.unsubscribe();
     };
   }, [products]);
 
-  // 최근 본 상품 기록 비우기
+  // 최근 본 상품 기록 비우기: 현재 사용자 저장소만 삭제
   async function clearRecentProducts() {
     try {
       const supabase = createClient();
-
       const {
         data: { user },
         error,
       } = await supabase.auth.getUser();
 
-      if (error || !user) {
-        setRecentIds([]);
-        return;
-      }
-
-      const storageKey = `${RECENT_STORAGE_PREFIX}${user.id}`;
+      const storageKey =
+        !error && user
+          ? `${RECENT_STORAGE_PREFIX}${user.id}`
+          : "fitza-recently-viewed-guest";
 
       localStorage.removeItem(storageKey);
       setRecentIds([]);
@@ -352,7 +365,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     compareIds.includes(pizza.id),
   );
 
-  // 최근 본 상품 목록
   const recentProducts = recentIds
     .map((id) => products.find((pizza) => pizza.id === id))
     .filter((pizza) => pizza !== undefined);
@@ -432,7 +444,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     setPage(1);
   }
 
-  // 브랜드 바로가기
   function handleBrandClick(item: string) {
     if (item === "피자스쿨") {
       window.open(PIZZA_SCHOOL_URL, "_blank", "noopener,noreferrer");
@@ -480,7 +491,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </form>
 
           <div className="flex items-center gap-4 text-sm">
-            {/* 최근 본 상품 아이콘 및 팝업 */}
             <div className="relative">
               <button
                 type="button"
@@ -572,7 +582,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               )}
             </div>
 
-            {/* 장바구니 및 개수 배지 */}
             <Link href="/cart" className="relative flex items-center gap-2">
               <span>장바구니</span>
 
@@ -833,7 +842,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           )}
         </section>
 
-        {/* 최근 본 상품 */}
         {recentLoaded && (
           <section id="recent-products" className="my-14 border-t pt-10">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -900,7 +908,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
             <div>
               <h2 className="text-2xl font-bold">비교담기</h2>
               <p className="mt-2 text-sm text-gray-500">
-                상품을 최대 3개까지 선택할 수 있습니다.
+                토핑 제외 · 기본 피자 한 판 기준 영양정보입니다.
               </p>
             </div>
 
@@ -916,7 +924,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[500px] border-collapse text-sm">
+                <table className="w-full min-w-[600px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-100">
                       <th className="border p-3 text-left">항목</th>
@@ -954,42 +962,119 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">1조각 열량</td>
+                      <td className="border p-3 font-semibold">열량</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const sliceCount = variant?.source_total_slices || 1;
-
-                        const kcal = variant
-                          ? Math.round(variant.whole.kcal / sliceCount)
-                          : 0;
-
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {kcal.toLocaleString("ko-KR")} kcal
+                            {variant?.whole.kcal.toLocaleString("ko-KR") ?? "-"}{" "}
+                            kcal
                           </td>
                         );
                       })}
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">1조각 나트륨</td>
+                      <td className="border p-3 font-semibold">탄수화물</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const slices = variant?.source_total_slices || 1;
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.carbs_g.toLocaleString("ko-KR") ??
+                              "-"}{" "}
+                            g
+                          </td>
+                        );
+                      })}
+                    </tr>
 
-                        const sodium = variant
-                          ? Math.round(variant.whole.sodium_mg / slices)
-                          : 0;
+                    <tr>
+                      <td className="border p-3 font-semibold">단백질</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {sodium.toLocaleString("ko-KR")} mg
+                            {variant?.whole.protein_g.toLocaleString("ko-KR") ??
+                              "-"}{" "}
+                            g
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">지방</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.fat_g.toLocaleString("ko-KR") ??
+                              "-"}{" "}
+                            g
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">당류</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.sugar_g.toLocaleString("ko-KR") ??
+                              "-"}{" "}
+                            g
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">포화지방</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.saturated_fat_g.toLocaleString(
+                              "ko-KR",
+                            ) ?? "-"}{" "}
+                            g
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">나트륨</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.sodium_mg.toLocaleString("ko-KR") ??
+                              "-"}{" "}
+                            mg
                           </td>
                         );
                       })}
@@ -1033,7 +1118,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </div>
         </section>
 
-        {/* 브랜드 바로가기 */}
         <section id="brands" className="my-12 border-y py-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="flex flex-wrap gap-6 font-semibold">

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 
-// 로그인한 사용자만 최근 본 상품 기록을 사용
-export async function getRecentStorageKey(): Promise<string | null> {
+// 비회원은 공통 키, 회원은 계정별 키 사용
+export async function getRecentStorageKey(): Promise<string> {
   const supabase = createClient();
 
   const {
@@ -10,7 +10,7 @@ export async function getRecentStorageKey(): Promise<string | null> {
   } = await supabase.auth.getUser();
 
   if (error || !user) {
-    return null;
+    return "fitza-recently-viewed-guest";
   }
 
   return `fitza-recently-viewed-${user.id}`;
