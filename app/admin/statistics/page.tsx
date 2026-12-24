@@ -1,6 +1,6 @@
-import orderData from "../../../data/fitza-demo-orders-500.json";
+// import orderData from "../../../data/fitza-demo-orders-500.json";
 import StatisticsView from "./statistics-view";
-import menuData from "../../../data/Pizza.json";
+// import menuData from "../../../data/Pizza.json";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 
@@ -15,6 +15,42 @@ export default function AdminStatisticsPage() {
 async function ProtectedStatisticsPage() {
   // 관리자 권한 확인 후 통계 집계.
   await requireAdmin();
+  const { pool } = await import("@/lib/db");
+
+  // 한국시간 날짜별 결제 완료 주문 수와 상품 매출 집계.
+  const { rows: dailyOrders } = await pool.query<{
+    date: string;
+    count: string;
+    sales: string;
+  }>(
+    `SELECT TO_CHAR(ordered_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS date,
+          COUNT(*) AS count,
+          SUM(total_price - delivery_fee) AS sales
+   FROM orders
+   WHERE status = 'PAID'
+   GROUP BY date
+   ORDER BY date`,
+  );
+
+  // 주문 상품을 메뉴 정보와 연결하여 날짜·카테고리·브랜드별 수량 집계.
+  const { rows: dailyItems } = await pool.query<{
+    date: string;
+    category: string;
+    brand: string;
+    quantity: string;
+  }>(
+    `SELECT TO_CHAR(o.ordered_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS date,
+          m.category, m.brand,
+          SUM(oi.quantity) AS quantity
+   FROM orders o
+   JOIN order_items oi ON o.order_id = oi.order_id
+   JOIN menu_variants v ON oi.variant_id = v.variant_id
+   JOIN menus m ON v.menu_id = m.menu_id
+   WHERE o.status = 'PAID'
+   GROUP BY date, m.category, m.brand
+   ORDER BY date, m.category, m.brand`,
+  );
+
   const daily = new Map<
     string,
     {
@@ -28,69 +64,42 @@ async function ProtectedStatisticsPage() {
     }
   >();
 
-  // 주문 상품의 카테고리를 판별하기 위한 ID 집합.
-  const pizzaIds = new Set(
-    menuData.items.flatMap((pizza) =>
-      pizza.variants.map((variant) => variant.id),
-    ),
-  );
-
-  const sideIds = new Set(menuData.sides.map((side) => side.id));
-  const drinkIds = new Set(menuData.drinks.map((drink) => drink.id));
-
-  // 피자 옵션 ID를 key, 브랜드 이름을 value로 저장.
-  const pizzaBrands = new Map<string, string>();
-
-  for (const pizza of menuData.items) {
-    for (const variant of pizza.variants) {
-      pizzaBrands.set(variant.id, pizza.brand);
-    }
-  }
-
-  const koreanDate = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-
-  for (const order of orderData.orders) {
-    if (order.status !== "PAID") continue;
-
-    const date = koreanDate.format(new Date(order.ordered_at));
-    const row = daily.get(date) ?? {
-      date,
-      count: 0,
-      sales: 0,
+  // 날짜별 주문 건수·매출을 Map에 먼저 저장.
+  for (const order of dailyOrders) {
+    daily.set(order.date, {
+      date: order.date,
+      count: Number(order.count),
+      sales: Number(order.sales),
       pizza: 0,
       side: 0,
       drink: 0,
       brandCounts: {},
-    };
-    row.count += 1;
-    row.sales += order.total_price - order.delivery_fee;
-    // 상품별 판매 수량 집계
-    // 주문에 포함된 상품을 하나씩 꺼내 item에 저장.
-    for (const item of order.items) {
-      if (pizzaIds.has(item.variant_id)) {
-        row.pizza += item.quantity;
-
-        // 주문 상품 ID로 브랜드 검색 후 판매 수량 누적.
-        const brand = pizzaBrands.get(item.variant_id);
-
-        if (brand) {
-          row.brandCounts[brand] =
-            (row.brandCounts[brand] ?? 0) + item.quantity;
-        }
-      } else if (sideIds.has(item.variant_id)) {
-        row.side += item.quantity;
-      } else if (drinkIds.has(item.variant_id)) {
-        row.drink += item.quantity;
-      }
-    }
-    daily.set(date, row);
+    });
   }
 
-  console.table(Array.from(daily.values()));
-  return <StatisticsView daily={Array.from(daily.values())} />;
+  // 동일한 날짜의 집계 데이터에 상품 판매 수량 추가.
+  for (const item of dailyItems) {
+    const row = daily.get(item.date);
+    if (!row) continue;
+
+    const quantity = Number(item.quantity);
+
+    if (item.category === "피자") {
+      row.pizza += quantity;
+      row.brandCounts[item.brand] =
+        (row.brandCounts[item.brand] ?? 0) + quantity;
+    } else if (item.category === "사이드") {
+      row.side += quantity;
+    } else if (item.category === "음료") {
+      row.drink += quantity;
+    }
+  }
+  // 한국시간 기준 오늘 날짜를 통계 화면에 전달.
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  return <StatisticsView daily={Array.from(daily.values())} today={today} />;
 }

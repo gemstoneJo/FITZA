@@ -4,9 +4,6 @@ import { useState, type FormEvent } from "react";
 import styles from "../admin.module.css";
 import { Average } from "next/font/google";
 
-// TODO: 고정 기준일을 주문 JSON의 date_basis로 교체 예정.
-const DEMO_DATE = "2026-12-21";
-
 type DailyTotal = {
   date: string;
   count: number;
@@ -17,33 +14,35 @@ type DailyTotal = {
   brandCounts: { [brand: string]: number };
 };
 
-function getRange(days: 7 | 30) {
-  // UTC로 달력 날짜만 계산. 주문의 한국시간 기준 집계는 서버에서 처리.
-  const start = new Date(`${DEMO_DATE}T00:00:00Z`);
-
-  // 기준일 포함. 최근 30일은 29일 전부터 (예: 11/22~12/21).
-  start.setUTCDate(start.getUTCDate() - (days - 1));
-  return { start: start.toISOString().slice(0, 10), end: DEMO_DATE };
-}
-
-export default function StatisticsView({ daily }: { daily: DailyTotal[] }) {
+export default function StatisticsView({
+  daily,
+  today,
+}: {
+  daily: DailyTotal[];
+  today: string;
+}) {
+  // 서버에서 전달한 오늘 날짜 기준으로 조회 범위 계산.
+  function getRange(days: 7 | 30) {
+    const start = new Date(`${today}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - (days - 1));
+    return { start: start.toISOString().slice(0, 10), end: today };
+  }
   // draft: 입력 중인 날짜. range: 조회에 적용된 날짜.
   const [draft, setDraft] = useState(() => getRange(7));
   const [range, setRange] = useState(() => getRange(7));
 
-  // 그래프에 표시할 지표. 매출과 주문 수 중 선택
+  // 일별 추이 표시 지표.
   const [metric, setMetric] = useState<"sales" | "count">("sales");
 
-  // 판매 비율의 구분 기준. 기본값은 카테고리
+  // 판매 비율 구분 기준.
   const [ratioMode, setRatioMode] = useState<"category" | "brand">("category");
 
   function selectPreset(days: 7 | 30) {
-    // 최근 7일·30일 버튼은 날짜 입력칸과 통계에 즉시 반영.
+    // 최근 7일·30일 선택 시 입력값과 조회 범위 동시 변경.
     const next = getRange(days);
     setDraft(next);
     setRange(next);
   }
-
   function applyRange(event: FormEvent<HTMLFormElement>) {
     // 새로고침 없이 입력한 범위만 적용.
     event.preventDefault();
