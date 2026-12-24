@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import Image from "next/image";
 import BrandFilter from "@/app/admin/menus/brandFilter";
+import DeleteButton from "@/app/admin/menus/deleteButton";
 
 export const instant = false;
 
@@ -44,12 +45,20 @@ async function ProtectedMenusPage({ searchParams }: Props) {
             <h2>상품 목록</h2>
             <p>전체 {total}개 · 가격은 기본 옵션 기준이에요.</p>
           </div>
-          <Link
-            href="/admin/menus/new"
-            className="inline-flex min-h-11 items-center rounded-[14px] bg-[#c2361b] px-4 font-bold text-white"
-          >
-            상품 등록
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/admin/toppings"
+              className="inline-flex min-h-11 items-center rounded-[14px] border border-[#c2361b] px-4 font-bold text-[#c2361b]"
+            >
+              토핑 관리
+            </Link>
+            <Link
+              href="/admin/menus/new"
+              className="inline-flex min-h-11 items-center rounded-[14px] bg-[#c2361b] px-4 font-bold text-white"
+            >
+              상품 등록
+            </Link>
+          </div>
         </div>
 
         <form className="my-4 flex gap-2">
@@ -121,6 +130,7 @@ async function ProtectedMenusPage({ searchParams }: Props) {
                     >
                       수정
                     </Link>
+                    <DeleteButton menu_id={menu.menu_id} name={menu.name} />
                   </td>
                 </tr>
               ))}

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { pool } from "@/lib/db";
-import { AdminOrder } from "./types";
+import { AdminOrder } from "@/lib/types";
 
 export const ORDER_PAGE_SIZE = 10;
 

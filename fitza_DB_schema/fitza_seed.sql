@@ -59,6 +59,8 @@ CREATE TABLE toppings (
   carbs_g NUMERIC(5,1) NOT NULL,
   fat_g NUMERIC(5,1) NOT NULL,
   nutrition_estimated BOOLEAN NOT NULL DEFAULT false,
+  image_url TEXT,
+  stock INT,
   CONSTRAINT pk_toppings PRIMARY KEY (topping_id)
 );
 

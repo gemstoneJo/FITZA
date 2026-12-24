@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import styles from "@/app/admin/admin.module.css";
 import { updateMenu } from "@/app/admin/menus/actions";
 import EditForm from "./EditForm";
+export const instant = false;
 
 type Props = { params: Promise<{ id: string }> };
 

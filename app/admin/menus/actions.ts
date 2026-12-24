@@ -200,3 +200,45 @@ export async function updateMenu(
   revalidatePath("/admin/menus");
   redirect("/admin/menus");
 }
+
+// 상품 삭제
+export async function deleteMenu(
+  prevState: string,
+  formData: FormData,
+): Promise<string> {
+  await requireAdmin();
+  const menu_id = String(formData.get("menu_id") ?? "").trim();
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // 첫 번째: 기본 옵션 연결 끊기
+    await client.query(
+      `UPDATE menus SET default_variant_id = NULL WHERE menu_id = $1`,
+      [menu_id],
+    );
+
+    // 두 번째: 옵션 지우기
+    await client.query(`DELETE FROM menu_variants WHERE menu_id = $1`, [
+      menu_id,
+    ]);
+
+    // 세 번째: 상품 지우기
+    await client.query(`DELETE FROM menus WHERE menu_id = $1`, [menu_id]);
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    // 주문이나 장바구니에서 쓰는 상품은 DB가 삭제를 막음
+    if (error instanceof DatabaseError && error.code === "23503")
+      return "주문이나 장바구니에 있는 상품이라 삭제할 수 없어요. 판매 중지로 바꿔 주세요.";
+    console.error(error);
+    return "상품 삭제에 실패했습니다.";
+  } finally {
+    client.release();
+  }
+
+  revalidatePath("/admin/menus");
+  return "";
+}

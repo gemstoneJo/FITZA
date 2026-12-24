@@ -29,3 +29,20 @@ export type AdminOrder = {
   total_price: number;
   status: string;
 };
+
+// 토핑 목록 추가
+export type AdminTopping = {
+  topping_id: string;
+  name: string;
+  price: number;
+  weight_g: number;
+  kcal: string;
+  protein_g: string;
+  saturated_fat_g: string;
+  sodium_mg: string;
+  sugar_g: string;
+  carbs_g: string;
+  fat_g: string;
+  image_url: string | null;
+  stock: number | null;
+};
