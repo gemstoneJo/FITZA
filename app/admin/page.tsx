@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import menuData from "../../data/Pizza.json";
-import orderData from "../../data/fitza-demo-orders-500.json";
 import styles from "./admin.module.css";
 import { requireAdmin } from "@/lib/auth";
+import { getAdminOrders } from "@/lib/orders";
 
 export const instant = false;
 
@@ -23,8 +22,6 @@ const hourInKorea = new Intl.DateTimeFormat("en-GB", {
 const number = new Intl.NumberFormat("ko-KR");
 
 async function MemberCount() {
-  // 관리자 권한 검사가 붙기 전에는 배포 환경에서 실제 DB를 조회하지 않아요.
-  if (process.env.NODE_ENV !== "development") return <dd>권한 연결 전</dd>;
   if (!process.env.DATABASE_URL || !process.env.DATABASE_SSL_CERT_PATH) {
     return <dd>DB 미연결</dd>;
   }
@@ -32,6 +29,7 @@ async function MemberCount() {
   await connection();
   try {
     const { pool } = await import("../../lib/db");
+    // 관리자 제외 일반 회원 수 집계.
     const { rows } = await pool.query<{ count: string }>(
       "SELECT COUNT(*) AS count FROM profiles WHERE lower(role) = 'user'",
     );
@@ -52,44 +50,67 @@ export default function AdminPage() {
 async function ProtectedAdminPage() {
   // 관리자 권한 확인 후 대시보드 데이터 조회.
   await requireAdmin();
-  const names = new Map<string, string>();
-  for (const pizza of menuData.items) {
-    for (const variant of pizza.variants) {
-      const size = variant.size ? ` ${variant.size}` : "";
-      names.set(variant.id, `${pizza.brand} · ${pizza.name}${size}`);
-    }
-  }
-  for (const item of [...menuData.sides, ...menuData.drinks]) {
-    names.set(item.id, item.name);
-  }
+  const { pool } = await import("../../lib/db");
 
-  const today = orderData.date_basis;
-  const paidToday = orderData.orders.filter(
-    (order) =>
-      order.status === "PAID" &&
-      dayInKorea.format(new Date(order.ordered_at)) === today,
+  // 전체 상품 수 조회. 사이즈 및 도우 옵션 제외.
+  const { rows } = await pool.query<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM menus",
   );
-  const sales = paidToday.reduce(
-    (sum, order) => sum + order.total_price - order.delivery_fee,
-    0,
+  const productCount = Number(rows[0].count);
+
+  const today = dayInKorea.format(new Date());
+
+  // 한국시간 기준 오늘 결제 완료 주문 수와 상품 매출 집계.
+  // 상품 매출에서 배송비 제외. 조회 결과가 NULL이면 0 반환.
+  const { rows: todayRows } = await pool.query<{
+    count: string;
+    sales: string;
+  }>(
+    `SELECT COUNT(*) AS count,
+            COALESCE(SUM(total_price - delivery_fee), 0) AS sales
+     FROM orders
+     WHERE status = 'PAID'
+       AND (ordered_at AT TIME ZONE 'Asia/Seoul')::date = $1::date`,
+    [today],
   );
-  const productCount =
-    menuData.items.length + menuData.sides.length + menuData.drinks.length;
-  const recentOrders = [...orderData.orders]
-    .sort((a, b) => Date.parse(b.ordered_at) - Date.parse(a.ordered_at))
-    .slice(0, 5);
+
+  const todayCount = Number(todayRows[0].count);
+  const sales = Number(todayRows[0].sales);
+
+  // 주문 관리의 최신순 조회 함수 재사용. 첫 5건만 추출.
+  const recentOrders = (await getAdminOrders(1)).slice(0, 5);
+
+  // 주문 상품의 옵션 ID와 메뉴 ID를 연결하여 상품 정보 조회.
+  // ANY: 최근 주문 5개에 포함된 상품만 조회.
+  const { rows: recentItems } = await pool.query<{
+    order_id: string;
+    name: string;
+    brand: string;
+    size: string | null;
+    quantity: number;
+  }>(
+    `SELECT oi.order_id, m.name, m.brand, v.size, oi.quantity
+     FROM order_items oi
+     JOIN menu_variants v ON oi.variant_id = v.variant_id
+     JOIN menus m ON v.menu_id = m.menu_id
+     WHERE oi.order_id = ANY($1::bigint[])
+     ORDER BY oi.order_item_id`,
+    [recentOrders.map((order) => order.order_id)],
+  );
 
   return (
     <main className={styles.dashboard}>
       <h1>관리자 대시보드</h1>
-      <p>운영 현황을 한눈에 확인해요. 주문·매출은 {today} 시연 기준이에요.</p>
+      <p>
+        운영 현황을 한눈에 확인해요. 주문·매출은 {today} 한국시간 기준이에요.
+      </p>
 
       <dl className={styles.cards}>
         <div className={styles.card}>
           <dt>
-            전체 회원 <small>일반 회원만 · 시연 기준</small>
+            전체 회원 <small>(관리자 제외)</small>
           </dt>
-          <dd>2명</dd>
+          <MemberCount />
         </div>
         <div className={styles.card}>
           <dt>전체 상품</dt>
@@ -97,7 +118,7 @@ async function ProtectedAdminPage() {
         </div>
         <div className={styles.card}>
           <dt>오늘 주문</dt>
-          <dd>{paidToday.length}건</dd>
+          <dd>{todayCount}건</dd>
         </div>
         <div className={styles.card}>
           <dt>오늘 상품 매출</dt>
@@ -111,9 +132,7 @@ async function ProtectedAdminPage() {
             <h2>최근 주문</h2>
             <p>최신 5건 · 총 결제액은 배송비를 포함해요.</p>
           </div>
-          <button type="button" disabled>
-            전체 주문 보기
-          </button>
+          <Link href="/admin/orders">전체 주문 보기</Link>
         </div>
         <div className={styles.tableScroll}>
           <table className={styles.orderTable}>
@@ -130,15 +149,21 @@ async function ProtectedAdminPage() {
             <tbody>
               {recentOrders.map((order) => {
                 const date = new Date(order.ordered_at);
-                const firstItem = order.items[0];
+
+                // 현재 주문번호와 일치하는 상품만 추출.
+                const items = recentItems.filter(
+                  (item) => item.order_id === order.order_id,
+                );
+                const firstItem = items[0];
                 const name = firstItem
-                  ? (names.get(firstItem.variant_id) ?? "메뉴")
+                  ? `${firstItem.brand} · ${firstItem.name}${firstItem.size ? ` ${firstItem.size}` : ""}`
                   : "메뉴 없음";
+
                 return (
-                  <tr key={order.seed_order_key}>
-                    <th scope="row">{order.seed_order_key}</th>
+                  <tr key={order.order_id}>
+                    <th scope="row">{order.order_id}</th>
                     <td>
-                      <time dateTime={order.ordered_at}>
+                      <time dateTime={date.toISOString()}>
                         {dayInKorea.format(date).slice(5)}{" "}
                         {hourInKorea.format(date)}
                       </time>
@@ -146,9 +171,7 @@ async function ProtectedAdminPage() {
                     <td>
                       {name}
                       {firstItem ? ` × ${firstItem.quantity}` : ""}
-                      {order.items.length > 1
-                        ? ` 외 ${order.items.length - 1}종`
-                        : ""}
+                      {items.length > 1 ? ` 외 ${items.length - 1}종` : ""}
                     </td>
                     <td>{number.format(order.total_price)}원</td>
                     <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
