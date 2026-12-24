@@ -9,7 +9,7 @@ import { adminLogout } from "./actions";
 const menus = [
   { label: "대시보드", href: "/admin" },
   // TODO: 화면이 준비되면 아래 세 항목에 실제 href를 추가해요.
-  { label: "주문 관리" },
+  { label: "주문 관리", href: "/admin/orders" },
   { label: "상품 관리", href: "/admin/menus" },
   { label: "회원 관리" },
   { label: "통계", href: "/admin/statistics" },

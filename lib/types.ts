@@ -21,3 +21,11 @@ export type AdminMenuEdit = {
   status: string;
   stock: number | null;
 };
+
+// 관리자 주문 목록
+export type AdminOrder = {
+  order_id: string;
+  ordered_at: Date;
+  total_price: number;
+  status: string;
+};
