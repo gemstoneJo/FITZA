@@ -13,6 +13,7 @@ import {
 } from "./actions";
 import type { CartItem } from "../types/cart";
 import Image from "next/image";
+import { getCartNutrition } from "@/lib/cartNutrition";
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -341,40 +342,7 @@ export default function CartPage() {
   const pricePerPerson = Math.ceil(finalPrice / people);
 
   // 선택한 상품의 영양정보 계산
-  const totalNutrition = selectedCart.reduce(
-    (total, item) => {
-      const pizza = pizzaData.items.find(
-        (pizza) => pizza.id === item.pizzaId,
-      ) as Pizza | undefined;
-
-      const variant = pizza?.variants.find(
-        (variant) => variant.id === item.variantId,
-      );
-
-      if (!variant) return total;
-
-      const nutrition = variant.whole as Nutrition;
-      const quantity = item.pizzaQuantity;
-
-      return {
-        weight: total.weight + variant.total_weight_g * quantity,
-        kcal: total.kcal + nutrition.kcal * quantity,
-        protein_g: total.protein_g + nutrition.protein_g * quantity,
-        sugar_g: total.sugar_g + nutrition.sugar_g * quantity,
-        saturated_fat_g:
-          total.saturated_fat_g + nutrition.saturated_fat_g * quantity,
-        sodium_mg: total.sodium_mg + nutrition.sodium_mg * quantity,
-      };
-    },
-    {
-      weight: 0,
-      kcal: 0,
-      protein_g: 0,
-      sugar_g: 0,
-      saturated_fat_g: 0,
-      sodium_mg: 0,
-    },
-  );
+  const totalNutrition = getCartNutrition(selectedCart);
 
   // 1인당 영양정보
   const perPersonNutrition = {
@@ -766,7 +734,8 @@ export default function CartPage() {
             <p className="mt-3 text-xs leading-5 text-gray-500">
               세로선 = 하루 기준 100% · {people}명 균등 분배 기준
               <br />
-              현재 영양정보는 피자 기준이며 토핑·사이드·음료는 제외되어 있어요.
+              토핑·사이드·음료까지 더한 값입니다. 음료는 총중량에서 빠져
+              있습니다.
             </p>
 
             {/* 결제 금액 */}
