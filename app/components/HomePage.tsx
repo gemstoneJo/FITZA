@@ -1105,12 +1105,12 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               ))}
             </div>
 
-            <a
-              href="#comparison"
+            <Link
+              href="/brands"
               className="border px-5 py-3 text-sm hover:bg-gray-100"
             >
               브랜드 영양 비교하기
-            </a>
+            </Link>
           </div>
         </section>
       </main>
