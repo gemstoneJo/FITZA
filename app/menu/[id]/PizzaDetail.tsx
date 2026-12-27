@@ -337,6 +337,8 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
         : orderWeight;
 
   const nutritionRows = [
+    { label: "열량", key: "kcal" as const, unit: "kcal", daily: 2000 },
+    { label: "탄수화물", key: "carbs_g" as const, unit: "g", daily: 324 },
     { label: "탄수화물", key: "carbs_g" as const, unit: "g", daily: 324 },
     { label: "단백질", key: "protein_g" as const, unit: "g", daily: 55 },
     { label: "지방", key: "fat_g" as const, unit: "g", daily: 54 },

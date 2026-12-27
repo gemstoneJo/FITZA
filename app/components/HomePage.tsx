@@ -784,7 +784,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                 (item) => item.id === pizza.default_variant_id,
               ) as PizzaVariant | undefined;
 
-              const sliceCount = variant?.source_total_slices || 1;
+              const sliceCount = variant?.source_total_slices || 8;
 
               const kcal = variant
                 ? Math.round(variant.whole.kcal / sliceCount)
@@ -1015,7 +1015,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const sliceCount = variant?.source_total_slices || 1;
+                        const sliceCount = variant?.source_total_slices || 8;
 
                         const kcal = variant
                           ? Math.round(variant.whole.kcal / sliceCount)
@@ -1036,7 +1036,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const slices = variant?.source_total_slices || 1;
+                        const slices = variant?.source_total_slices || 8;
 
                         const sodium = variant
                           ? Math.round(variant.whole.sodium_mg / slices)
