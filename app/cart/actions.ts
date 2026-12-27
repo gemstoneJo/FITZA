@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { pool } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import type { CartItem } from "../types/cart";
+import { addOptions } from "@/lib/cart";
 
 // 회원별 장바구니 조회
 export async function getMemberCart(): Promise<{
@@ -78,14 +79,12 @@ export async function addMemberCart(
 
     const existingResult = await client.query(
       `
-      SELECT cart_id
+      SELECT cart_id, sides, drinks
       FROM public.carts
       WHERE user_id = $1
         AND pizza_id = $2
         AND variant_id = $3
         AND toppings = $4::jsonb
-        AND sides = $5::jsonb
-        AND drinks = $6::jsonb
       LIMIT 1
       FOR UPDATE
       `,
@@ -94,18 +93,20 @@ export async function addMemberCart(
         newItem.pizzaId,
         newItem.variantId,
         JSON.stringify(newItem.toppings),
-        JSON.stringify(newItem.sides),
-        JSON.stringify(newItem.drinks),
       ],
     );
 
     if (existingResult.rows.length > 0) {
+      const existing = existingResult.rows[0];
+
       await client.query(
         `
         UPDATE public.carts
         SET
           pizza_quantity = pizza_quantity + $1,
           total_price = total_price + $2,
+          sides = $5::jsonb,
+          drinks = $6::jsonb,
           updated_at = NOW()
         WHERE user_id = $3
           AND cart_id = $4
@@ -114,7 +115,9 @@ export async function addMemberCart(
           newItem.pizzaQuantity,
           newItem.totalPrice,
           user.id,
-          existingResult.rows[0].cart_id,
+          existing.cart_id,
+          JSON.stringify(addOptions(existing.sides, newItem.sides)),
+          JSON.stringify(addOptions(existing.drinks, newItem.drinks)),
         ],
       );
     } else {
@@ -205,35 +208,30 @@ export async function mergeGuestCart(guestCart: CartItem[]): Promise<boolean> {
     for (const item of guestCart) {
       const existingResult = await client.query(
         `
-        SELECT cart_id
+        SELECT cart_id, sides, drinks
         FROM public.carts
         WHERE user_id = $1
           AND pizza_id = $2
           AND variant_id = $3
           AND toppings = $4::jsonb
-          AND sides = $5::jsonb
-          AND drinks = $6::jsonb
         LIMIT 1
         FOR UPDATE
         `,
-        [
-          user.id,
-          item.pizzaId,
-          item.variantId,
-          JSON.stringify(item.toppings),
-          JSON.stringify(item.sides),
-          JSON.stringify(item.drinks),
-        ],
+        [user.id, item.pizzaId, item.variantId, JSON.stringify(item.toppings)],
       );
 
       if (existingResult.rows.length > 0) {
-        // 같은 상품과 옵션이 있으면 수량 및 금액 합산
+        const existing = existingResult.rows[0];
+
+        // 같은 피자와 토핑이면 수량, 금액, 사이드·음료 개수 합산
         await client.query(
           `
           UPDATE public.carts
           SET
             pizza_quantity = pizza_quantity + $1,
             total_price = total_price + $2,
+            sides = $5::jsonb,
+            drinks = $6::jsonb,
             updated_at = NOW()
           WHERE user_id = $3
             AND cart_id = $4
@@ -242,7 +240,9 @@ export async function mergeGuestCart(guestCart: CartItem[]): Promise<boolean> {
             item.pizzaQuantity,
             item.totalPrice,
             user.id,
-            existingResult.rows[0].cart_id,
+            existing.cart_id,
+            JSON.stringify(addOptions(existing.sides, item.sides)),
+            JSON.stringify(addOptions(existing.drinks, item.drinks)),
           ],
         );
       } else {
