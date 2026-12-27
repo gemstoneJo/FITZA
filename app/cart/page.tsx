@@ -145,12 +145,10 @@ export default function CartPage() {
 
     if (nextQuantity === currentQuantity) return;
 
-    const pricePerPizza =
-      currentQuantity > 0
-        ? currentItem.totalPrice / currentQuantity
-        : currentItem.unitPrice;
-
-    const nextTotalPrice = Math.round(pricePerPizza * nextQuantity);
+    // 늘거나 줄어든 판 수만큼만 피자값을 더하기 (사이드·음료 값은 그대로)
+    const nextTotalPrice =
+      currentItem.totalPrice +
+      currentItem.unitPrice * (nextQuantity - currentQuantity);
 
     setIsUpdating(true);
 
