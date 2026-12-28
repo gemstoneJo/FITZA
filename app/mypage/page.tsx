@@ -24,6 +24,13 @@ export default function MyPage() {
           <MyInfo />
         </Suspense>
       </section>
+      <Link
+        href="/mypage/orders"
+        className="mt-4 flex justify-between rounded-lg border p-6 font-semibold hover:bg-gray-50"
+      >
+        <span>주문 내역</span>
+        <span>→</span>
+      </Link>
     </main>
   );
 }
