@@ -63,7 +63,11 @@ async function ProtectedMemberDetailPage({ params }: Props) {
             <tbody>
               {orders.map((order) => (
                 <tr key={order.order_id}>
-                  <td>{order.order_id}</td>
+                  <td>
+                    <Link href={`/admin/orders/${order.order_id}`}>
+                      {order.order_id}
+                    </Link>
+                  </td>
                   <td>
                     {order.ordered_at.toLocaleDateString("ko-KR", {
                       timeZone: "Asia/Seoul",

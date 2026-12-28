@@ -61,7 +61,10 @@ async function ProtectedMembersPage({ searchParams }: Props) {
                   </td>
                   {/* TODO: 회원 상세 페이지 연결 예정. */}
                   <td>
-                    <Link href={`/admin/members/${member.profile_id}`}>
+                    <Link
+                      href={`/admin/members/${member.profile_id}`}
+                      className="underline"
+                    >
                       상세 보기
                     </Link>
                   </td>
