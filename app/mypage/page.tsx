@@ -12,7 +12,7 @@ export default function MyPage() {
 
       <section className="rounded-lg border p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-1g font-semibold">회원정보</h2>
+          <h2 className="text-lg font-semibold">회원정보</h2>
           <Link
             href="/mypage/edit"
             className="rounded border px-3 py-1 text-sm hover:bg-gray-100"
