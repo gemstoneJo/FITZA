@@ -58,6 +58,5 @@ export function getCartNutrition(items: CartItem[]) {
       addFood(total, drink.whole, 0, count);
     }
   }
-
   return total;
 }

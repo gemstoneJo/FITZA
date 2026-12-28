@@ -78,7 +78,7 @@ async function ProtectedAdminPage() {
   const sales = Number(todayRows[0].sales);
 
   // 주문 관리의 최신순 조회 함수 재사용. 첫 5건만 추출.
-  const recentOrders = (await getAdminOrders(1)).slice(0, 5);
+  const recentOrders = (await getAdminOrders(1, "")).slice(0, 5);
 
   // 주문 상품의 옵션 ID와 메뉴 ID를 연결하여 상품 정보 조회.
   // ANY: 최근 주문 5개에 포함된 상품만 조회.
