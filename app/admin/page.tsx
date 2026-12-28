@@ -175,7 +175,14 @@ async function ProtectedAdminPage() {
                     </td>
                     <td>{number.format(order.total_price)}원</td>
                     <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
-                    <td>연결 예정</td>
+                    <td>
+                      <Link
+                        href={`/admin/orders/${order.order_id}`}
+                        className="underline"
+                      >
+                        상세 보기
+                      </Link>
+                    </td>
                   </tr>
                 );
               })}
