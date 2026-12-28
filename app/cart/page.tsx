@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import {
   clearMemberCart,
   updateMemberCartQuantity,
 } from "./actions";
+import { getPizzaStocks } from "./inventory-actions";
 import type { CartItem } from "../types/cart";
 import Image from "next/image";
 import { getCartNutrition } from "@/lib/cartNutrition";
@@ -38,7 +40,9 @@ type NutritionRow = {
 const NUTRITION_ROWS: NutritionRow[] = [
   { label: "총중량", key: "weight", unit: "g", daily: null },
   { label: "열량", key: "kcal", unit: "kcal", daily: 2000 },
+  { label: "탄수화물", key: "carbs_g", unit: "g", daily: 324 },
   { label: "단백질", key: "protein_g", unit: "g", daily: 100 },
+  { label: "총지방", key: "fat_g", unit: "g", daily: 54 },
   { label: "당류", key: "sugar_g", unit: "g", daily: 100 },
   { label: "포화지방", key: "saturated_fat_g", unit: "g", daily: 15 },
   { label: "나트륨", key: "sodium_mg", unit: "mg", daily: 2000 },
@@ -69,28 +73,46 @@ export default function CartPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
 
+  const [pizzaStocks, setPizzaStocks] = useState<Record<string, number>>({});
+  const [stockLoadError, setStockLoadError] = useState(false);
+
   // 장바구니 불러오기
   useEffect(() => {
     async function loadCart() {
       try {
         const memberCart = await getMemberCart();
 
-        if (memberCart !== null) {
-          // 로그인 회원: DB에서 장바구니 조회
-          setIsMemberCart(true);
-          setCart(memberCart.cart);
-          setSelectedCartIds(memberCart.cart.map((item) => item.cartId));
-        } else {
-          // 비회원: localStorage에서 장바구니 조회
-          const savedCart = getCart();
+        let loadedCart: CartItem[];
 
+        if (memberCart !== null) {
+          setIsMemberCart(true);
+          loadedCart = memberCart.cart;
+        } else {
+          loadedCart = getCart();
           setIsMemberCart(false);
-          setCart(savedCart);
-          setSelectedCartIds(savedCart.map((item) => item.cartId));
+        }
+
+        setCart(loadedCart);
+        setSelectedCartIds(loadedCart.map((item) => item.cartId));
+
+        if (loadedCart.length > 0) {
+          const pizzaIds = loadedCart.map((item) => item.pizzaId);
+          const stocks = await getPizzaStocks(pizzaIds);
+
+          const stockMap: Record<string, number> = {};
+
+          stocks.forEach((item) => {
+            stockMap[item.menuId] = item.stock;
+          });
+
+          setPizzaStocks(stockMap);
         }
       } catch (error) {
-        console.error("장바구니 조회 실패:", error);
-        window.alert("장바구니를 불러오지 못했습니다.");
+        console.error("장바구니 또는 재고 조회 실패:", error);
+        setStockLoadError(true);
+        window.alert(
+          "장바구니 또는 재고 정보를 불러오지 못했습니다. 새로고침해 주세요.",
+        );
       } finally {
         setIsLoading(false);
       }
@@ -102,6 +124,7 @@ export default function CartPage() {
   // 개인 맞춤을 누르면 하루 목표 불러오기
   async function handlePersonalBasis() {
     setNutritionBasis("personal");
+
     try {
       setGoal(await getDailyGoal());
     } catch (error) {
@@ -114,11 +137,9 @@ export default function CartPage() {
     router.push("/");
   }
 
-  // 장바구니 변경 내용을 저장
   function updateCart(updatedCart: CartItem[]) {
     setCart(updatedCart);
 
-    // 비회원만 localStorage에 저장
     if (!isMemberCart) {
       saveCart(updatedCart);
     }
@@ -128,7 +149,6 @@ export default function CartPage() {
     );
   }
 
-  // 상품 선택 및 해제
   function handleSelectItem(cartId: string) {
     setSelectedCartIds((previous) =>
       previous.includes(cartId)
@@ -137,7 +157,6 @@ export default function CartPage() {
     );
   }
 
-  // 전체 선택 및 해제
   function handleSelectAll() {
     if (selectedCartIds.length === cart.length) {
       setSelectedCartIds([]);
@@ -159,7 +178,25 @@ export default function CartPage() {
 
     if (nextQuantity === currentQuantity) return;
 
-    // 늘거나 줄어든 판 수만큼만 피자값을 더하기 (사이드·음료 값은 그대로)
+    if (change > 0) {
+      if (stockLoadError) {
+        window.alert("재고 정보를 확인할 수 없어 수량을 변경할 수 없습니다.");
+        return;
+      }
+
+      const currentStock = pizzaStocks[currentItem.pizzaId];
+
+      if (currentStock === undefined) {
+        window.alert("상품 재고 정보를 찾을 수 없습니다.");
+        return;
+      }
+
+      if (nextQuantity > currentStock) {
+        window.alert(`현재 상품 재고는 ${currentStock}개입니다.`);
+        return;
+      }
+    }
+
     const nextTotalPrice =
       currentItem.totalPrice +
       currentItem.unitPrice * (nextQuantity - currentQuantity);
@@ -167,7 +204,6 @@ export default function CartPage() {
     setIsUpdating(true);
 
     try {
-      // 회원이면 DB에도 저장
       if (isMemberCart) {
         const success = await updateMemberCartQuantity(
           cartId,
@@ -181,7 +217,6 @@ export default function CartPage() {
         }
       }
 
-      // 화면 업데이트
       const updatedCart = cart.map((item) =>
         item.cartId === cartId
           ? {
@@ -210,7 +245,6 @@ export default function CartPage() {
     setIsUpdating(true);
 
     try {
-      // 회원이면 DB에서도 삭제
       if (isMemberCart) {
         const success = await removeMemberCart(cartId);
 
@@ -220,7 +254,6 @@ export default function CartPage() {
         }
       }
 
-      // 화면에서도 삭제
       const updatedCart = cart.filter((item) => item.cartId !== cartId);
       updateCart(updatedCart);
 
@@ -241,7 +274,6 @@ export default function CartPage() {
     setIsUpdating(true);
 
     try {
-      // 회원이면 DB에서도 전체 삭제
       if (isMemberCart) {
         const success = await clearMemberCart();
 
@@ -251,7 +283,6 @@ export default function CartPage() {
         }
       }
 
-      // 화면에서도 전체 삭제
       updateCart([]);
 
       window.dispatchEvent(new Event("cart-updated"));
@@ -270,8 +301,25 @@ export default function CartPage() {
       return;
     }
 
+    if (stockLoadError) {
+      window.alert("재고 정보를 확인할 수 없습니다. 새로고침해 주세요.");
+      return;
+    }
+
+    for (const item of selectedCart) {
+      const stock = pizzaStocks[item.pizzaId];
+
+      if (stock === undefined || item.pizzaQuantity > stock) {
+        window.alert(
+          `${item.pizzaId} 상품의 재고가 부족합니다. 장바구니를 확인해 주세요.`,
+        );
+        return;
+      }
+    }
+
     try {
       sessionStorage.setItem("fitza-checkout", JSON.stringify(selectedCart));
+      sessionStorage.setItem("fitza-checkout-people", String(people));
 
       router.push("/checkout");
     } catch (error) {
@@ -298,14 +346,13 @@ export default function CartPage() {
     }
   }
 
-  // 원화 표시
   function formatPrice(price: number) {
     return `${Math.round(price).toLocaleString("ko-KR")}원`;
   }
 
-  // 숫자 표시
+  // 영양정보 소수점 반올림
   function formatNumber(value: number) {
-    return Number(value.toFixed(1)).toLocaleString("ko-KR");
+    return Math.round(value).toLocaleString("ko-KR");
   }
 
   // 추가 옵션 이름 찾기
@@ -329,44 +376,36 @@ export default function CartPage() {
       .filter((option): option is SelectedOption => option !== null);
   }
 
-  // 선택한 상품만 가져오기
   const selectedCart = cart.filter((item) =>
     selectedCartIds.includes(item.cartId),
   );
 
-  // 전체 선택 여부
   const isAllSelected =
     cart.length > 0 && selectedCartIds.length === cart.length;
 
-  // 선택한 상품 합계
   const totalPrice = selectedCart.reduce(
     (total, item) => total + item.totalPrice,
     0,
   );
 
-  // 배송비
   const deliveryFee = 0;
-
-  // 최종 결제 금액
   const finalPrice = totalPrice + deliveryFee;
 
-  // 1인당 예상 금액
   const pricePerPerson = Math.ceil(finalPrice / people);
 
-  // 선택한 상품의 영양정보 계산
   const totalNutrition = getCartNutrition(selectedCart);
 
-  // 1인당 영양정보
   const perPersonNutrition = {
     weight: totalNutrition.weight / people,
     kcal: totalNutrition.kcal / people,
+    carbs_g: totalNutrition.carbs_g / people,
     protein_g: totalNutrition.protein_g / people,
+    fat_g: totalNutrition.fat_g / people,
     sugar_g: totalNutrition.sugar_g / people,
     saturated_fat_g: totalNutrition.saturated_fat_g / people,
     sodium_mg: totalNutrition.sodium_mg / people,
   };
 
-  // 로딩 화면
   if (isLoading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-white">
@@ -377,7 +416,6 @@ export default function CartPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl bg-white px-4 py-10 text-black">
-      {/* 뒤로 가기 */}
       <button
         type="button"
         onClick={handleGoBack}
@@ -387,7 +425,6 @@ export default function CartPage() {
         뒤로 가기
       </button>
 
-      {/* 페이지 제목 */}
       <div className="mb-8">
         <p className="mb-2 text-sm text-gray-500">화면: 장바구니</p>
         <h1 className="text-3xl font-bold">장바구니</h1>
@@ -413,9 +450,7 @@ export default function CartPage() {
         </section>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[1.65fr_1fr]">
-          {/* 왼쪽: 장바구니 상품 목록 */}
           <section>
-            {/* 전체 선택 */}
             <div className="mb-4 flex items-center justify-between rounded-xl border border-gray-200 p-4">
               <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
                 <input
@@ -458,6 +493,12 @@ export default function CartPage() {
                 );
 
                 const isSelected = selectedCartIds.includes(item.cartId);
+                const currentStock = pizzaStocks[item.pizzaId];
+                const stockUnknown =
+                  currentStock === undefined || stockLoadError;
+                const stockExceeded =
+                  currentStock !== undefined &&
+                  item.pizzaQuantity > currentStock;
 
                 return (
                   <article
@@ -506,6 +547,22 @@ export default function CartPage() {
                           {variant
                             ? `${variant.size} · ${variant.option}`
                             : "옵션 정보 없음"}
+                        </p>
+
+                        <p
+                          className={`mt-2 text-xs font-semibold ${
+                            stockExceeded || currentStock === 0
+                              ? "text-red-600"
+                              : "text-green-700"
+                          }`}
+                        >
+                          {stockUnknown
+                            ? "재고 확인 필요"
+                            : stockExceeded
+                              ? `재고 부족 · 현재 ${currentStock}개`
+                              : currentStock === 0
+                                ? "품절"
+                                : `현재 재고 ${currentStock}개`}
                         </p>
 
                         {selectedToppings.map((option) => (
@@ -557,7 +614,12 @@ export default function CartPage() {
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.cartId, 1)}
-                            disabled={isUpdating}
+                            disabled={
+                              isUpdating ||
+                              stockUnknown ||
+                              currentStock === 0 ||
+                              item.pizzaQuantity >= (currentStock ?? 0)
+                            }
                             className="px-3 py-2 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
                           >
                             +
@@ -779,7 +841,15 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={handleOrder}
-                disabled={selectedCart.length === 0}
+                disabled={
+                  selectedCart.length === 0 ||
+                  stockLoadError ||
+                  selectedCart.some(
+                    (item) =>
+                      pizzaStocks[item.pizzaId] === undefined ||
+                      item.pizzaQuantity > pizzaStocks[item.pizzaId],
+                  )
+                }
                 className="w-full rounded-lg bg-gray-900 px-4 py-4 font-bold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:bg-gray-300"
               >
                 선택 상품 {selectedCart.length}개 주문하기

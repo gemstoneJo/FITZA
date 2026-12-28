@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
-import Script from "next/script";
 import pizzaData from "../../data/Pizza.json";
 import { getCart, saveCart } from "../../lib/cart";
 import { createClient } from "@/lib/supabase/client";
@@ -14,18 +13,6 @@ import { getCartNutrition } from "../../lib/cartNutrition";
 type Pizza = (typeof pizzaData.items)[number];
 type PaymentMethod = "card" | "easy";
 
-declare global {
-  interface Window {
-    daum?: {
-      Postcode: new (options: {
-        oncomplete: (data: { zonecode: string; address: string }) => void;
-      }) => {
-        open: () => void;
-      };
-    };
-  }
-}
-
 export default function CheckoutPage() {
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
   const [isReady, setIsReady] = useState(false);
@@ -34,39 +21,43 @@ export default function CheckoutPage() {
 
   const [recipient, setRecipient] = useState("");
   const [phone, setPhone] = useState("");
-  const [postcode, setPostcode] = useState("");
   const [address, setAddress] = useState("");
-  const [detailAddress, setDetailAddress] = useState("");
   const [request, setRequest] = useState("");
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
 
-  const [isPostcodeLoaded, setIsPostcodeLoaded] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
 
-  // 주문할 상품 불러오기
+  // 주문할 상품 및 장바구니에서 선택한 인원수 불러오기
   useEffect(() => {
     try {
       const savedItems = sessionStorage.getItem("fitza-checkout");
+      const savedPeople = sessionStorage.getItem("fitza-checkout-people");
 
       if (savedItems) {
         const parsedItems = JSON.parse(savedItems) as CartItem[];
         setCheckoutItems(parsedItems);
       }
+
+      if (savedPeople) {
+        const parsedPeople = Number(savedPeople);
+
+        if (
+          Number.isInteger(parsedPeople) &&
+          parsedPeople >= 1 &&
+          parsedPeople <= 99
+        ) {
+          setPeople(parsedPeople);
+        }
+      }
     } catch (error) {
-      console.error("주문 상품 불러오기 실패:", error);
+      console.error("주문 정보 불러오기 실패:", error);
     }
 
     setIsReady(true);
-  }, []);
-
-  // 주소 검색 스크립트가 이미 로드되어 있는지 확인
-  useEffect(() => {
-    if (window.daum?.Postcode) {
-      setIsPostcodeLoaded(true);
-    }
   }, []);
 
   // 상품 정보 찾기
@@ -74,7 +65,7 @@ export default function CheckoutPage() {
     return pizzaData.items.find((pizza) => pizza.id === item.pizzaId);
   }
 
-  // 피자 옵션 이름 가져오기
+  // 옵션 이름 가져오기
   function getOptionNames(
     selectedOptions: Record<string, number>,
     options: { id: string; name: string }[],
@@ -83,30 +74,91 @@ export default function CheckoutPage() {
       .filter(([, quantity]) => quantity > 0)
       .map(([id, quantity]) => {
         const option = options.find((item) => item.id === id);
-
         return option ? `${option.name} × ${quantity}` : null;
       })
       .filter(Boolean)
       .join(", ");
   }
 
-  // 주소 검색 창 열기
-  function openAddressSearch() {
-    if (!window.daum?.Postcode) {
-      setIsPostcodeLoaded(false);
-      alert(
-        "주소 검색 서비스를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.",
-      );
-      return;
-    }
+  // 회원정보 가져오기
+  async function handleLoadProfile() {
+    if (isLoadingProfile) return;
 
-    new window.daum.Postcode({
-      oncomplete: (data) => {
-        setPostcode(data.zonecode);
-        setAddress(data.address);
-        setDetailAddress("");
-      },
-    }).open();
+    setIsLoadingProfile(true);
+
+    try {
+      const supabase = createClient();
+
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError) {
+        console.error(
+          "로그인 정보 조회 오류:",
+          "message:",
+          String(authError.message),
+          "name:",
+          String(authError.name),
+        );
+
+        throw new Error(
+          authError.message || "로그인 정보를 확인할 수 없습니다.",
+        );
+      }
+
+      if (!user) {
+        throw new Error("로그인이 필요한 기능입니다.");
+      }
+
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("name, phone, address")
+        .eq("profile_id", user.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error(
+          "회원정보 조회 오류:",
+          "message:",
+          String(error.message),
+          "code:",
+          String(error.code),
+          "details:",
+          String(error.details),
+          "hint:",
+          String(error.hint),
+        );
+
+        throw new Error(
+          `회원정보 조회 실패: ${error.message || error.code || "알 수 없는 오류"}`,
+        );
+      }
+
+      if (!profile) {
+        throw new Error("등록된 회원정보가 없습니다.");
+      }
+
+      setRecipient(profile.name ?? "");
+      setPhone(profile.phone ?? "");
+      setAddress(profile.address ?? "");
+
+      alert("회원정보를 배송정보에 입력했습니다.");
+    } catch (error) {
+      console.error(
+        "회원정보 가져오기 실패:",
+        error instanceof Error ? error.message : String(error),
+      );
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "회원정보를 불러오는 중 문제가 발생했습니다.",
+      );
+    } finally {
+      setIsLoadingProfile(false);
+    }
   }
 
   // 주문 금액 계산
@@ -118,7 +170,19 @@ export default function CheckoutPage() {
   // 주문 영양정보 계산
   const totalNutrition = getCartNutrition(checkoutItems);
 
-  // 숫자 표시
+  // 1인당 영양정보 계산
+  const perPersonNutrition = {
+    weight: totalNutrition.weight / people,
+    kcal: totalNutrition.kcal / people,
+    carbs_g: totalNutrition.carbs_g / people,
+    protein_g: totalNutrition.protein_g / people,
+    fat_g: totalNutrition.fat_g / people,
+    sugar_g: totalNutrition.sugar_g / people,
+    saturated_fat_g: totalNutrition.saturated_fat_g / people,
+    sodium_mg: totalNutrition.sodium_mg / people,
+  };
+
+  // 숫자 표시: 소수점 반올림
   function formatNumber(value: number) {
     return Math.round(value).toLocaleString("ko-KR");
   }
@@ -137,18 +201,10 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (isPaying) {
-      return;
-    }
+    if (isPaying) return;
 
     // 배송 정보 확인
-    if (
-      !recipient.trim() ||
-      !phone.trim() ||
-      !postcode ||
-      !address.trim() ||
-      !detailAddress.trim()
-    ) {
+    if (!recipient.trim() || !phone.trim() || !address.trim()) {
       alert("배송 정보를 모두 입력해 주세요.");
       return;
     }
@@ -156,7 +212,6 @@ export default function CheckoutPage() {
     setIsPaying(true);
 
     try {
-      // 현재 로그인 상태 확인
       const supabase = createClient();
 
       const {
@@ -168,7 +223,7 @@ export default function CheckoutPage() {
         throw new Error("로그인 정보를 확인할 수 없습니다.");
       }
 
-      // 상품 정보를 포함한 주문 데이터 생성
+      // 주문 상품 데이터 생성
       const orderItems = checkoutItems.map((item) => {
         const pizza = getPizza(item);
 
@@ -193,24 +248,22 @@ export default function CheckoutPage() {
         };
       });
 
-      // 서버에 주문 저장 요청
+      // 서버에 주문 저장
       const result = await createOrder({
         items: orderItems,
         recipient,
         phone,
-        address: `(${postcode}) ${address} ${detailAddress}`,
+        address: address.trim(),
         request,
         paymentMethod,
         partySize: people,
       });
 
-      // 주문 저장 실패 시 장바구니 유지
       if (!result.success || !result.orderId) {
         throw new Error(result.message || "주문 저장에 실패했습니다.");
       }
 
       // 비회원 장바구니 정리
-      // 회원 장바구니는 서버 트랜잭션에서 삭제됨
       if (!user) {
         const orderedIds = checkoutItems.map((item) => item.cartId);
 
@@ -221,19 +274,18 @@ export default function CheckoutPage() {
         saveCart(remainingCart);
       }
 
-      // 주문 저장 성공 후 체크아웃 정보 삭제
       sessionStorage.removeItem("fitza-checkout");
+      sessionStorage.removeItem("fitza-checkout-people");
 
-      // 장바구니 수량 갱신 이벤트
       window.dispatchEvent(new Event("cart-updated"));
 
-      // 주문번호 저장
       setOrderId(result.orderId);
-
-      // 결제 완료 화면 표시
       setIsPaid(true);
     } catch (error) {
-      console.error("결제 처리 실패:", error);
+      console.error(
+        "결제 처리 실패:",
+        error instanceof Error ? error.message : String(error),
+      );
 
       alert(
         error instanceof Error
@@ -245,7 +297,7 @@ export default function CheckoutPage() {
     }
   }
 
-  // 상품 정보가 준비되지 않은 경우
+  // 상품 정보 준비 중
   if (!isReady) {
     return (
       <main className="mx-auto w-full max-w-7xl px-6 py-10">
@@ -254,14 +306,12 @@ export default function CheckoutPage() {
     );
   }
 
-  // 주문 상품이 없는 경우
+  // 주문 상품 없음
   if (checkoutItems.length === 0 && !isPaid) {
     return (
       <main className="mx-auto w-full max-w-7xl px-6 py-16 text-center">
         <h1 className="text-2xl font-bold">주문할 상품이 없습니다.</h1>
-
         <p className="mt-3 text-gray-500">장바구니에서 상품을 선택해 주세요.</p>
-
         <Link
           href="/cart"
           className="mt-6 inline-block rounded-lg bg-black px-6 py-3 text-white"
@@ -274,19 +324,6 @@ export default function CheckoutPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-6 py-8">
-      {/* 다음 우편번호 서비스 */}
-      <Script
-        src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"
-        strategy="afterInteractive"
-        onReady={() => {
-          setIsPostcodeLoaded(Boolean(window.daum?.Postcode));
-        }}
-        onError={() => {
-          setIsPostcodeLoaded(false);
-          console.error("주소 검색 서비스를 불러오지 못했습니다.");
-        }}
-      />
-
       {/* 페이지 제목 */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -359,7 +396,6 @@ export default function CheckoutPage() {
       ) : (
         <form onSubmit={handlePayment}>
           <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.65fr_1fr]">
-            {/* 왼쪽 영역 */}
             <div className="space-y-8">
               {/* 주문 메뉴 확인 */}
               <section className="rounded-2xl border border-gray-200 p-6">
@@ -373,19 +409,20 @@ export default function CheckoutPage() {
                       (option) => option.id === item.variantId,
                     );
 
-                    if (!pizza || !variant) {
-                      return null;
-                    }
+                    if (!pizza || !variant) return null;
 
                     const toppings = getOptionNames(
-                      item.toppings,
+                      item.toppings ?? {},
                       pizzaData.toppings,
                     );
 
-                    const sides = getOptionNames(item.sides, pizzaData.sides);
+                    const sides = getOptionNames(
+                      item.sides ?? {},
+                      pizzaData.sides,
+                    );
 
                     const drinks = getOptionNames(
-                      item.drinks,
+                      item.drinks ?? {},
                       pizzaData.drinks,
                     );
 
@@ -434,7 +471,20 @@ export default function CheckoutPage() {
 
               {/* 배송 정보 */}
               <section className="rounded-2xl border border-gray-200 p-6">
-                <h2 className="mb-6 text-xl font-bold">배송 정보</h2>
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold">배송 정보</h2>
+
+                  <button
+                    type="button"
+                    onClick={handleLoadProfile}
+                    disabled={isLoadingProfile || isPaying}
+                    className="rounded-lg border border-orange-500 px-4 py-2 text-sm font-semibold text-orange-600 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isLoadingProfile
+                      ? "회원정보 불러오는 중..."
+                      : "회원정보 가져오기"}
+                  </button>
+                </div>
 
                 <div className="space-y-5">
                   <div>
@@ -475,45 +525,20 @@ export default function CheckoutPage() {
                     />
                   </div>
 
-                  {/* 주소 검색 */}
                   <div>
-                    <label className="mb-2 block text-sm font-medium">
-                      배송지
+                    <label
+                      htmlFor="address"
+                      className="mb-2 block text-sm font-medium"
+                    >
+                      배송 주소
                     </label>
 
-                    <div className="mb-2 flex gap-2">
-                      <input
-                        type="text"
-                        value={postcode}
-                        placeholder="우편번호"
-                        readOnly
-                        className="w-32 rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 outline-none"
-                      />
-
-                      <button
-                        type="button"
-                        onClick={openAddressSearch}
-                        disabled={!isPostcodeLoaded}
-                        className="rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
-                      >
-                        {isPostcodeLoaded ? "주소 검색" : "불러오는 중..."}
-                      </button>
-                    </div>
-
                     <input
+                      id="address"
                       type="text"
                       value={address}
-                      placeholder="주소 검색 버튼을 눌러 주세요."
-                      readOnly
-                      required
-                      className="mb-2 w-full rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 outline-none"
-                    />
-
-                    <input
-                      type="text"
-                      value={detailAddress}
-                      onChange={(event) => setDetailAddress(event.target.value)}
-                      placeholder="상세 주소를 입력해 주세요."
+                      onChange={(event) => setAddress(event.target.value)}
+                      placeholder="주소를 입력해 주세요."
                       required
                       className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-black"
                     />
@@ -584,8 +609,8 @@ export default function CheckoutPage() {
               <section className="rounded-2xl border border-gray-200 p-6">
                 <div className="mb-5">
                   <h2 className="text-xl font-bold">주문 영양정보</h2>
-                  <p className="mt-1 text-sm text-gray-500">
-                    {people}명이 똑같이 나눌 때
+                  <p className="mt-2 rounded-lg bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700">
+                    {people}명이 똑같이 나눠 먹을 때
                   </p>
                 </div>
 
@@ -596,7 +621,8 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={() => setPeople((prev) => Math.max(1, prev - 1))}
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 hover:bg-white"
+                      disabled={isPaying || people <= 1}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 hover:bg-white disabled:opacity-40"
                     >
                       −
                     </button>
@@ -610,7 +636,8 @@ export default function CheckoutPage() {
                       onClick={() =>
                         setPeople((prev) => Math.min(99, prev + 1))
                       }
-                      className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 hover:bg-white"
+                      disabled={isPaying || people >= 99}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 hover:bg-white disabled:opacity-40"
                     >
                       +
                     </button>
@@ -633,31 +660,49 @@ export default function CheckoutPage() {
                       {
                         label: "총중량",
                         value: totalNutrition.weight,
+                        personValue: perPersonNutrition.weight,
                         unit: "g",
                       },
                       {
                         label: "열량",
                         value: totalNutrition.kcal,
+                        personValue: perPersonNutrition.kcal,
                         unit: "kcal",
+                      },
+                      {
+                        label: "탄수화물",
+                        value: totalNutrition.carbs_g,
+                        personValue: perPersonNutrition.carbs_g,
+                        unit: "g",
                       },
                       {
                         label: "단백질",
                         value: totalNutrition.protein_g,
+                        personValue: perPersonNutrition.protein_g,
+                        unit: "g",
+                      },
+                      {
+                        label: "총지방",
+                        value: totalNutrition.fat_g,
+                        personValue: perPersonNutrition.fat_g,
                         unit: "g",
                       },
                       {
                         label: "당류",
                         value: totalNutrition.sugar_g,
+                        personValue: perPersonNutrition.sugar_g,
                         unit: "g",
                       },
                       {
                         label: "포화지방",
                         value: totalNutrition.saturated_fat_g,
+                        personValue: perPersonNutrition.saturated_fat_g,
                         unit: "g",
                       },
                       {
                         label: "나트륨",
                         value: totalNutrition.sodium_mg,
+                        personValue: perPersonNutrition.sodium_mg,
                         unit: "mg",
                       },
                     ].map((row) => (
@@ -670,7 +715,7 @@ export default function CheckoutPage() {
                           {formatNumber(row.value)} {row.unit}
                         </td>
                         <td className="py-3 text-right text-gray-500">
-                          {formatNumber(row.value / people)} {row.unit}
+                          {formatNumber(row.personValue)} {row.unit}
                         </td>
                       </tr>
                     ))}
@@ -724,7 +769,6 @@ export default function CheckoutPage() {
         </form>
       )}
 
-      {/* 푸터 */}
       <footer className="mt-16 border-t border-gray-200 py-8 text-center text-sm text-gray-400">
         <p>팀 도우너즈 · 영양성분 출처 · 문의</p>
       </footer>
