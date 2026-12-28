@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getAdminMember, getMemberOrders } from "@/lib/admin-members";
 import styles from "../../admin.module.css";
 import Link from "next/link";
+import { statusLabels } from "@/lib/orderStatus";
 
 export const instant = false;
 
@@ -74,7 +75,7 @@ async function ProtectedMemberDetailPage({ params }: Props) {
                     })}
                   </td>
                   <td>{order.total_price.toLocaleString("ko-KR")}원</td>
-                  <td>{order.status}</td>
+                  <td>{statusLabels[order.status] ?? order.status}</td>
                 </tr>
               ))}
               {orders.length === 0 && (
