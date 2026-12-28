@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminMembers } from "@/lib/admin-members";
+import Link from "next/link";
 
 import styles from "../admin.module.css";
 
@@ -43,7 +44,8 @@ async function ProtectedMembersPage({ searchParams }: Props) {
             <thead>
               <tr>
                 <th>이름</th>
-                <th>이메일</th>`<th>가입일</th>
+                <th>이메일</th>
+                <th>가입일</th>
                 <th>상세</th>
               </tr>
             </thead>
@@ -58,7 +60,11 @@ async function ProtectedMembersPage({ searchParams }: Props) {
                     })}
                   </td>
                   {/* TODO: 회원 상세 페이지 연결 예정. */}
-                  <td>연결 예정</td>
+                  <td>
+                    <Link href={`/admin/members/${member.profile_id}`}>
+                      상세 보기
+                    </Link>
+                  </td>
                 </tr>
               ))}
               {members.length === 0 && (

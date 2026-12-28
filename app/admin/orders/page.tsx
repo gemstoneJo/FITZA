@@ -13,7 +13,13 @@ const dateTime = new Intl.DateTimeFormat("ko-KR", {
   timeStyle: "short",
 });
 
-type Props = { searchParams: Promise<{ page?: string }> };
+type Props = { searchParams: Promise<{ page?: string; status?: string }> };
+
+const statuses = [
+  { value: "", label: "전체" },
+  { value: "PAID", label: "결제 완료" },
+  { value: "CANCELED", label: "취소" },
+];
 
 export default function AdminOrdersPage({ searchParams }: Props) {
   return (
@@ -25,10 +31,10 @@ export default function AdminOrdersPage({ searchParams }: Props) {
 
 async function ProtectedOrdersPage({ searchParams }: Props) {
   await requireAdmin();
-  const { page = "1" } = await searchParams;
+  const { page = "1", status = "" } = await searchParams;
   const currentPage = Math.max(1, Number(page) || 1);
-  const orders = await getAdminOrders(currentPage);
-  const total = await countOrders();
+  const orders = await getAdminOrders(currentPage, status);
+  const total = await countOrders(status);
   const totalPages = Math.ceil(total / ORDER_PAGE_SIZE);
 
   return (
@@ -40,7 +46,26 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
 
       <section className={`${styles.card} ${styles.recentOrders}`}>
         <h2>주문 목록</h2>
-        <p>전체 {number.format(total)}건</p>
+        <p>{number.format(total)}건</p>
+
+        <div className="my-4 flex gap-2">
+          {statuses.map((item) => (
+            <Link
+              key={item.value}
+              href={{
+                pathname: "/admin/orders",
+                query: { status: item.value },
+              }}
+              className={`rounded border px-4 py-2 ${
+                status === item.value
+                  ? "bg-black text-white"
+                  : "bg-white text-black"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
 
         <div className={styles.tableScroll}>
           <table className={styles.orderTable}>
@@ -55,7 +80,14 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
             <tbody>
               {orders.map((order) => (
                 <tr key={order.order_id}>
-                  <td>{order.order_id}</td>
+                  <td>
+                    <Link
+                      href={`/admin/orders/${order.order_id}`}
+                      className="underline"
+                    >
+                      {order.order_id}
+                    </Link>
+                  </td>
                   <td>{dateTime.format(order.ordered_at)}</td>
                   <td>{number.format(order.total_price)}원</td>
                   <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
@@ -67,13 +99,27 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
 
         <nav className="mt-4 flex items-center justify-center gap-4">
           {currentPage > 1 && (
-            <Link href={`/admin/orders?page=${currentPage - 1}`}>이전</Link>
+            <Link
+              href={{
+                pathname: "/admin/orders",
+                query: { status, page: currentPage - 1 },
+              }}
+            >
+              이전
+            </Link>
           )}
           <span>
             {currentPage} / {totalPages}
           </span>
           {currentPage < totalPages && (
-            <Link href={`/admin/orders?page=${currentPage + 1}`}>다음</Link>
+            <Link
+              href={{
+                pathname: "/admin/orders",
+                query: { status, page: currentPage + 1 },
+              }}
+            >
+              다음
+            </Link>
           )}
         </nav>
       </section>
