@@ -34,7 +34,6 @@ export default function SearchResults({
   const [recentLoaded, setRecentLoaded] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
 
-  const [detailPizza, setDetailPizza] = useState<Pizza | null>(null);
   const [showComparison, setShowComparison] = useState(false);
 
   const brands = Array.from(new Set(products.map((pizza) => pizza.brand)));
@@ -90,6 +89,7 @@ export default function SearchResults({
   function clearRecentProducts() {
     localStorage.removeItem(RECENT_STORAGE_KEY);
     setRecentIds([]);
+    window.dispatchEvent(new Event("recently-viewed-updated"));
   }
 
   // 최근 본 상품 목록
@@ -233,16 +233,16 @@ export default function SearchResults({
 
   return (
     <div className="min-h-screen bg-white text-black">
-      {/* 첫 화면과 동일한 헤더 */}
+      {/* 헤더 */}
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <a href="/" className="text-3xl font-bold">
+          <Link href="/" className="text-3xl font-bold">
             FITZA
-          </a>
+          </Link>
 
           <nav className="flex flex-wrap items-center gap-5 text-sm">
-            <a href="/">메뉴</a>
-            <a href="/#brands">브랜드 비교</a>
+            <Link href="/">메뉴</Link>
+            <Link href="/#brands">브랜드 비교</Link>
           </nav>
 
           <form action="/search" method="GET">
@@ -256,7 +256,7 @@ export default function SearchResults({
           </form>
 
           <div className="flex items-center gap-4 text-sm">
-            {/* 최근 본 상품 아이콘 및 팝업 */}
+            {/* 최근 본 상품 */}
             <div className="relative">
               <button
                 type="button"
@@ -270,7 +270,9 @@ export default function SearchResults({
                 <span className="text-lg" aria-hidden="true">
                   🕘
                 </span>
+
                 <span>최근 본 상품</span>
+
                 <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
                   {recentProducts.length}
                 </span>
@@ -302,9 +304,7 @@ export default function SearchResults({
                   ) : (
                     <div className="max-h-80 space-y-3 overflow-y-auto">
                       {recentProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        );
+                        const variant = getVariant(pizza);
 
                         return (
                           <Link
@@ -313,23 +313,29 @@ export default function SearchResults({
                             onClick={() => setRecentOpen(false)}
                             className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
-                            <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
-                              <Image
-                                src={pizza.image_url}
-                                alt={pizza.name}
-                                width={64}
-                                height={64}
-                                className="h-full w-full object-contain"
-                              />
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden bg-gray-100 text-xs text-gray-400">
+                              {pizza.image_url?.trim() ? (
+                                <Image
+                                  src={pizza.image_url}
+                                  alt={pizza.name}
+                                  width={64}
+                                  height={64}
+                                  className="h-full w-full object-contain"
+                                />
+                              ) : (
+                                <span>이미지 없음</span>
+                              )}
                             </div>
 
                             <div className="min-w-0">
                               <p className="text-xs text-gray-500">
                                 {pizza.brand}
                               </p>
+
                               <p className="mt-1 truncate font-semibold">
                                 {pizza.name}
                               </p>
+
                               <p className="mt-1 text-sm">
                                 {variant?.price.toLocaleString("ko-KR") ?? "-"}
                                 원
@@ -355,8 +361,8 @@ export default function SearchResults({
             </div>
 
             <Link href="/cart">장바구니</Link>
-            <a href="#login">로그인</a>
-            <a href="#signup">회원가입</a>
+            <Link href="/login">로그인</Link>
+            <Link href="/signup">회원가입</Link>
           </div>
         </div>
       </header>
@@ -381,6 +387,7 @@ export default function SearchResults({
           >
             <label className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">검색</span>
+
               <input
                 type="text"
                 value={searchInput}
@@ -392,6 +399,7 @@ export default function SearchResults({
 
             <label className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">브랜드</span>
+
               <select
                 value={brand}
                 onChange={(e) => {
@@ -401,6 +409,7 @@ export default function SearchResults({
                 className="h-11 border px-3"
               >
                 <option value="전체">전체</option>
+
                 {brands.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -411,6 +420,7 @@ export default function SearchResults({
 
             <label className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">카테고리</span>
+
               <select
                 value={category}
                 onChange={(e) => {
@@ -420,6 +430,7 @@ export default function SearchResults({
                 className="h-11 border px-3"
               >
                 <option value="전체">전체</option>
+
                 {categories.map((item) => (
                   <option key={item} value={item}>
                     {item}
@@ -431,6 +442,7 @@ export default function SearchResults({
             {/* 영양 배지 필터 */}
             <div className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">배지</span>
+
               <div className="flex h-11 flex-wrap items-center gap-3">
                 <label className="flex items-center gap-1">
                   <input type="checkbox" disabled />
@@ -451,6 +463,7 @@ export default function SearchResults({
 
             <label className="flex flex-col gap-2 text-sm">
               <span className="font-semibold">정렬</span>
+
               <select
                 value={sort}
                 onChange={(e) => {
@@ -484,23 +497,38 @@ export default function SearchResults({
 
               return (
                 <article key={pizza.id} className="rounded-lg border p-3">
-                  <div className="mb-2 flex aspect-square items-center justify-center border bg-gray-100 text-sm text-gray-500">
-                    <Image
-                      src={pizza.image_url}
-                      alt={pizza.name}
-                      width={400}
-                      height={400}
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
+                  {/* 상품 이미지 클릭 시 상세 페이지 이동 */}
+                  <Link
+                    href={`/menu/${pizza.id}`}
+                    className="mb-3 flex aspect-square items-center justify-center overflow-hidden border bg-gray-100 text-sm text-gray-500"
+                    aria-label={`${pizza.name} 상세 페이지`}
+                  >
+                    {pizza.image_url?.trim() ? (
+                      <Image
+                        src={pizza.image_url}
+                        alt={pizza.name}
+                        width={400}
+                        height={400}
+                        className="h-full w-full object-contain transition-transform hover:scale-105"
+                      />
+                    ) : (
+                      <span>이미지 준비 중</span>
+                    )}
+                  </Link>
 
-                  <div className="mb-3 flex gap-2 text-xs">
+                  <div className="mb-2 flex gap-2 text-xs">
                     <span className="rounded-full border px-3 py-1">
                       영양 정보
                     </span>
                   </div>
 
-                  <h2 className="font-bold">{pizza.name}</h2>
+                  {/* 상품 이름 클릭 시 상세 페이지 이동 */}
+                  <Link
+                    href={`/menu/${pizza.id}`}
+                    className="font-bold hover:text-orange-500"
+                  >
+                    {pizza.name}
+                  </Link>
 
                   <p className="mt-2 text-sm text-gray-600">
                     {pizza.brand} ·{" "}
@@ -514,6 +542,7 @@ export default function SearchResults({
 
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <button
+                      type="button"
                       onClick={() => toggleCompare(pizza.id)}
                       className={`rounded-md border py-3 text-sm ${
                         isSelected ? "bg-gray-900 text-white" : "bg-white"
@@ -522,12 +551,13 @@ export default function SearchResults({
                       {isSelected ? "[비교 취소]" : "[비교 담기]"}
                     </button>
 
-                    <button
-                      onClick={() => setDetailPizza(pizza)}
-                      className="rounded-md border py-3 text-sm"
+                    {/* 상세 보기 버튼도 실제 상세 페이지로 이동 */}
+                    <Link
+                      href={`/menu/${pizza.id}`}
+                      className="flex items-center justify-center rounded-md border py-3 text-sm hover:bg-gray-100"
                     >
                       [상세 보기]
-                    </button>
+                    </Link>
                   </div>
                 </article>
               );
@@ -545,6 +575,7 @@ export default function SearchResults({
         {totalPages > 1 && (
           <div className="my-8 flex justify-center gap-2">
             <button
+              type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page === 1}
               className="rounded-md border px-5 py-3 disabled:opacity-30"
@@ -554,6 +585,7 @@ export default function SearchResults({
 
             {pageNumbers.map((number) => (
               <button
+                type="button"
                 key={number}
                 onClick={() => setPage(number)}
                 className={`rounded-md border px-5 py-3 ${
@@ -565,6 +597,7 @@ export default function SearchResults({
             ))}
 
             <button
+              type="button"
               onClick={() =>
                 setPage((current) => Math.min(totalPages, current + 1))
               }
@@ -588,6 +621,7 @@ export default function SearchResults({
 
             {selectedProducts.map((pizza) => (
               <button
+                type="button"
                 key={pizza.id}
                 onClick={() => toggleCompare(pizza.id)}
                 className="rounded-full border px-3 py-2 text-xs"
@@ -604,6 +638,7 @@ export default function SearchResults({
           </div>
 
           <button
+            type="button"
             onClick={() => setShowComparison(true)}
             disabled={selectedIds.length < 2}
             className="rounded-md bg-gray-900 px-6 py-3 text-sm text-white disabled:opacity-30"
@@ -619,6 +654,7 @@ export default function SearchResults({
               <h2 className="text-xl font-bold">선택한 메뉴 비교</h2>
 
               <button
+                type="button"
                 onClick={() => setShowComparison(false)}
                 className="border px-3 py-2 text-sm"
               >
@@ -633,12 +669,21 @@ export default function SearchResults({
 
                 return (
                   <div key={pizza.id} className="border p-4">
-                    <h3 className="font-bold">{pizza.name}</h3>
+                    <Link
+                      href={`/menu/${pizza.id}`}
+                      className="font-bold hover:text-orange-500"
+                    >
+                      {pizza.name}
+                    </Link>
+
                     <p className="mt-2 text-sm">{pizza.brand}</p>
+
                     <p className="mt-2 text-sm">
                       가격: {variant?.price.toLocaleString("ko-KR")}원
                     </p>
+
                     <p className="mt-2 text-sm">열량: {nutrition.kcal}kcal</p>
+
                     <p className="mt-2 text-sm">나트륨: {nutrition.sodium}mg</p>
                   </div>
                 );
@@ -647,38 +692,6 @@ export default function SearchResults({
           </section>
         )}
       </main>
-
-      {/* 상세 보기 */}
-      {detailPizza && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold">{detailPizza.name}</h2>
-
-              <button
-                onClick={() => setDetailPizza(null)}
-                className="border px-3 py-2"
-              >
-                닫기
-              </button>
-            </div>
-
-            <p className="text-sm text-gray-600">브랜드: {detailPizza.brand}</p>
-
-            <p className="mt-2 text-sm text-gray-600">
-              가격: {getVariant(detailPizza)?.price.toLocaleString("ko-KR")}원
-            </p>
-
-            <p className="mt-2 text-sm text-gray-600">
-              1조각 열량: {getNutrition(detailPizza).kcal}kcal
-            </p>
-
-            <p className="mt-2 text-sm text-gray-600">
-              1조각 나트륨: {getNutrition(detailPizza).sodium}mg
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* 푸터 */}
       <footer className="mt-8 border-t">

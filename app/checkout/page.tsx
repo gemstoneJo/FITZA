@@ -6,12 +6,13 @@ import Link from "next/link";
 import Script from "next/script";
 import pizzaData from "../../data/Pizza.json";
 import { getCart, saveCart } from "../../lib/cart";
-import { removeMemberCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
+import { createOrder } from "./actions";
 import type { CartItem } from "../types/cart";
-import { getCartNutrition } from "@/lib/cartNutrition";
+import { getCartNutrition } from "../../lib/cartNutrition";
 
 type Pizza = (typeof pizzaData.items)[number];
+type PaymentMethod = "card" | "easy" | "fail";
 
 declare global {
   interface Window {
@@ -38,10 +39,12 @@ export default function CheckoutPage() {
   const [detailAddress, setDetailAddress] = useState("");
   const [request, setRequest] = useState("");
 
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "easy">("card");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
+
   const [isPostcodeLoaded, setIsPostcodeLoaded] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
+  const [orderId, setOrderId] = useState<number | null>(null);
 
   // 주문할 상품 불러오기
   useEffect(() => {
@@ -130,30 +133,86 @@ export default function CheckoutPage() {
       return;
     }
 
+    // 배송 정보 확인
+    if (
+      !recipient.trim() ||
+      !phone.trim() ||
+      !postcode ||
+      !address.trim() ||
+      !detailAddress.trim()
+    ) {
+      alert("배송 정보를 모두 입력해 주세요.");
+      return;
+    }
+
     setIsPaying(true);
 
     try {
+      // 결제 실패 테스트
+      // 주문 저장이나 장바구니 삭제를 실행하지 않음
+      if (paymentMethod === "fail") {
+        alert(
+          "모의 결제에 실패했습니다.\n다시 결제를 시도해 주세요.\n\n장바구니와 주문 정보는 그대로 유지됩니다.",
+        );
+        return;
+      }
+
+      // 현재 로그인 상태 확인
       const supabase = createClient();
+
       const {
         data: { user },
         error: authError,
       } = await supabase.auth.getUser();
 
       if (authError) {
-        throw authError;
+        throw new Error("로그인 정보를 확인할 수 없습니다.");
       }
 
-      if (user) {
-        // 회원: 결제한 상품만 DB 장바구니에서 삭제
-        const results = await Promise.all(
-          checkoutItems.map((item) => removeMemberCart(item.cartId)),
+      // 상품 정보를 포함한 주문 데이터 생성
+      const orderItems = checkoutItems.map((item) => {
+        const pizza = getPizza(item);
+
+        const variant = pizza?.variants.find(
+          (option) => option.id === item.variantId,
         );
 
-        if (results.some((result) => !result)) {
-          throw new Error("회원 장바구니 상품 삭제에 실패했습니다.");
-        }
-      } else {
-        // 비회원: 결제한 상품만 localStorage 장바구니에서 삭제
+        return {
+          cartId: item.cartId,
+          pizzaId: String(item.pizzaId),
+          pizzaName: pizza?.name ?? String(item.pizzaId),
+          variantId: item.variantId,
+          variantName: variant
+            ? `${variant.size} ${variant.option}`
+            : item.variantId,
+          pizzaQuantity: item.pizzaQuantity,
+          toppings: item.toppings ?? {},
+          sides: item.sides ?? {},
+          drinks: item.drinks ?? {},
+          unitPrice: item.unitPrice,
+          totalPrice: item.totalPrice,
+        };
+      });
+
+      // 서버에 주문 저장 요청
+      const result = await createOrder({
+        items: orderItems,
+        recipient,
+        phone,
+        address: `(${postcode}) ${address} ${detailAddress}`,
+        request,
+        paymentMethod,
+        partySize: people,
+      });
+
+      // 주문 저장 실패 시 장바구니 유지
+      if (!result.success || !result.orderId) {
+        throw new Error(result.message || "주문 저장에 실패했습니다.");
+      }
+
+      // 비회원 장바구니 정리
+      // 회원 장바구니는 서버 트랜잭션에서 삭제됨
+      if (!user) {
         const orderedIds = checkoutItems.map((item) => item.cartId);
 
         const remainingCart = getCart().filter(
@@ -163,17 +222,25 @@ export default function CheckoutPage() {
         saveCart(remainingCart);
       }
 
-      // 주문 정보 삭제
+      // 주문 저장 성공 후 체크아웃 정보 삭제
       sessionStorage.removeItem("fitza-checkout");
 
       // 장바구니 수량 갱신 이벤트
       window.dispatchEvent(new Event("cart-updated"));
 
+      // 주문번호 저장
+      setOrderId(result.orderId);
+
       // 결제 완료 화면 표시
       setIsPaid(true);
     } catch (error) {
       console.error("결제 처리 실패:", error);
-      alert("결제 처리 중 문제가 발생했습니다. 다시 시도해 주세요.");
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "결제 처리 중 문제가 발생했습니다. 다시 시도해 주세요.",
+      );
     } finally {
       setIsPaying(false);
     }
@@ -225,12 +292,14 @@ export default function CheckoutPage() {
           <h1 className="text-3xl font-bold">주문서 · 모의 결제</h1>
         </div>
 
-        <Link
-          href="/cart"
-          className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium transition hover:bg-gray-100"
-        >
-          장바구니 수정
-        </Link>
+        {!isPaid && (
+          <Link
+            href="/cart"
+            className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium transition hover:bg-gray-100"
+          >
+            장바구니 수정
+          </Link>
+        )}
       </div>
 
       {isPaid ? (
@@ -247,9 +316,36 @@ export default function CheckoutPage() {
             FITZA 주문 기능을 이용해 주셔서 감사합니다.
           </p>
 
-          <p className="mt-5 text-lg font-bold">
-            결제 금액: {formatPrice(totalPrice)}
-          </p>
+          <div className="mx-auto mt-8 max-w-md rounded-xl bg-gray-50 p-6 text-left">
+            <div className="flex justify-between border-b border-gray-200 pb-4">
+              <span className="text-gray-500">주문번호</span>
+              <span className="font-bold">FITZA-{orderId}</span>
+            </div>
+
+            <div className="mt-4 flex justify-between">
+              <span className="text-gray-500">주문 상품 수</span>
+              <span className="font-semibold">{checkoutItems.length}개</span>
+            </div>
+
+            <div className="mt-4 flex justify-between">
+              <span className="text-gray-500">받는 사람</span>
+              <span className="font-semibold">{recipient}</span>
+            </div>
+
+            <div className="mt-4 flex justify-between">
+              <span className="text-gray-500">결제 수단</span>
+              <span className="font-semibold">
+                {paymentMethod === "card" ? "모의 카드" : "모의 간편결제"}
+              </span>
+            </div>
+
+            <div className="mt-5 flex justify-between border-t border-gray-200 pt-5">
+              <span className="font-semibold">결제 금액</span>
+              <span className="text-xl font-bold text-orange-600">
+                {formatPrice(totalPrice)}
+              </span>
+            </div>
+          </div>
 
           <Link
             href="/"
@@ -448,7 +544,7 @@ export default function CheckoutPage() {
                   <span className="text-sm text-gray-500">(모의 결제)</span>
                 </h2>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("card")}
@@ -474,7 +570,27 @@ export default function CheckoutPage() {
                     <span className="block text-2xl">📱</span>
                     <span className="mt-2 block">모의 간편결제</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("fail")}
+                    className={`rounded-xl border p-5 text-center transition ${
+                      paymentMethod === "fail"
+                        ? "border-red-500 bg-red-50 font-bold text-red-600"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    <span className="block text-2xl">❌</span>
+                    <span className="mt-2 block">결제 실패 테스트</span>
+                  </button>
                 </div>
+
+                {paymentMethod === "fail" && (
+                  <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+                    실패 테스트를 선택했습니다. 결제하기를 눌러도 주문은
+                    저장되지 않으며 장바구니 상품도 삭제되지 않습니다.
+                  </p>
+                )}
               </section>
             </div>
 
@@ -507,7 +623,9 @@ export default function CheckoutPage() {
 
                     <button
                       type="button"
-                      onClick={() => setPeople((prev) => prev + 1)}
+                      onClick={() =>
+                        setPeople((prev) => Math.min(99, prev + 1))
+                      }
                       className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 hover:bg-white"
                     >
                       +
@@ -608,7 +726,9 @@ export default function CheckoutPage() {
                 >
                   {isPaying
                     ? "결제 처리 중..."
-                    : `${formatPrice(totalPrice)} 결제하기`}
+                    : paymentMethod === "fail"
+                      ? "결제 실패 테스트"
+                      : `${formatPrice(totalPrice)} 결제하기`}
                 </button>
 
                 <p className="mt-3 text-center text-xs leading-5 text-gray-400">
