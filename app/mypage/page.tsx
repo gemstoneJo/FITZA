@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getMyProfile } from "@/lib/profile";
+import WithdrawButton from "./WithdrawButton";
 
 export default function MyPage() {
   return (
@@ -31,6 +32,9 @@ export default function MyPage() {
         <span>주문 내역</span>
         <span>→</span>
       </Link>
+      <div className="mt-6 text-right">
+        <WithdrawButton />
+      </div>
     </main>
   );
 }
