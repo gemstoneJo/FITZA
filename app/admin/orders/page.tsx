@@ -82,19 +82,13 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
                 <th>주문상태</th>
                 <th>배달 처리</th>
                 <th>주문 취소</th>
+                <th>상세</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => (
                 <tr key={order.order_id}>
-                  <td>
-                    <Link
-                      href={`/admin/orders/${order.order_id}`}
-                      className="underline"
-                    >
-                      {order.order_id}
-                    </Link>
-                  </td>
+                  <td>{order.order_id}</td>
                   <td>{dateTime.format(order.ordered_at)}</td>
                   <td>{number.format(order.total_price)}원</td>
                   <td>{statusLabels[order.status] ?? order.status}</td>
@@ -108,6 +102,14 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
                     {order.status === "PAID" && (
                       <CancelButton order_id={order.order_id} />
                     )}
+                  </td>
+                  <td>
+                    <Link
+                      href={`/admin/orders/${order.order_id}`}
+                      className="whitespace-nowrap rounded-lg border border-[#e2ded5] px-3 py-2 font-bold"
+                    >
+                      상세 보기
+                    </Link>
                   </td>
                 </tr>
               ))}
