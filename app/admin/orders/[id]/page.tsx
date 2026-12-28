@@ -74,6 +74,7 @@ async function OrderDetail({ params }: Props) {
               <tr>
                 <th>상품명</th>
                 <th>옵션</th>
+                <th>토핑</th>
                 <th>수량</th>
                 <th>단가</th>
               </tr>
@@ -83,6 +84,7 @@ async function OrderDetail({ params }: Props) {
                 <tr key={item.order_item_id}>
                   <td>{item.name}</td>
                   <td>{item.size ? `${item.size} ${item.option}` : "-"}</td>
+                  <td>{item.toppings ?? "-"}</td>
                   <td>{item.quantity}개</td>
                   <td>{number.format(item.unit_price)}원</td>
                 </tr>

@@ -65,4 +65,5 @@ export type AdminOrderItem = {
   option: string | null;
   quantity: number;
   unit_price: number;
+  toppings: string | null;
 };
