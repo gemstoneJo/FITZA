@@ -11,7 +11,15 @@ export default function MyPage() {
       <h1 className="mb-6 mt-2 text-2xl font-bold">마이페이지</h1>
 
       <section className="rounded-lg border p-6">
-        <h2 className="mb-4 text-lg font-semibold">회원정보</h2>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-1g font-semibold">회원정보</h2>
+          <Link
+            href="/mypage/edit"
+            className="rounded border px-3 py-1 text-sm hover:bg-gray-100"
+          >
+            수정
+          </Link>
+        </div>
         <Suspense fallback={<p className="text-gray-500">불러오는 중...</p>}>
           <MyInfo />
         </Suspense>
