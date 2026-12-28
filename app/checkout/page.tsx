@@ -12,7 +12,7 @@ import type { CartItem } from "../types/cart";
 import { getCartNutrition } from "../../lib/cartNutrition";
 
 type Pizza = (typeof pizzaData.items)[number];
-type PaymentMethod = "card" | "easy" | "fail";
+type PaymentMethod = "card" | "easy";
 
 declare global {
   interface Window {
@@ -62,6 +62,13 @@ export default function CheckoutPage() {
     setIsReady(true);
   }, []);
 
+  // 주소 검색 스크립트가 이미 로드되어 있는지 확인
+  useEffect(() => {
+    if (window.daum?.Postcode) {
+      setIsPostcodeLoaded(true);
+    }
+  }, []);
+
   // 상품 정보 찾기
   function getPizza(item: CartItem): Pizza | undefined {
     return pizzaData.items.find((pizza) => pizza.id === item.pizzaId);
@@ -86,6 +93,7 @@ export default function CheckoutPage() {
   // 주소 검색 창 열기
   function openAddressSearch() {
     if (!window.daum?.Postcode) {
+      setIsPostcodeLoaded(false);
       alert(
         "주소 검색 서비스를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.",
       );
@@ -148,15 +156,6 @@ export default function CheckoutPage() {
     setIsPaying(true);
 
     try {
-      // 결제 실패 테스트
-      // 주문 저장이나 장바구니 삭제를 실행하지 않음
-      if (paymentMethod === "fail") {
-        alert(
-          "모의 결제에 실패했습니다.\n다시 결제를 시도해 주세요.\n\n장바구니와 주문 정보는 그대로 유지됩니다.",
-        );
-        return;
-      }
-
       // 현재 로그인 상태 확인
       const supabase = createClient();
 
@@ -279,8 +278,11 @@ export default function CheckoutPage() {
       <Script
         src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"
         strategy="afterInteractive"
-        onLoad={() => setIsPostcodeLoaded(true)}
+        onReady={() => {
+          setIsPostcodeLoaded(Boolean(window.daum?.Postcode));
+        }}
         onError={() => {
+          setIsPostcodeLoaded(false);
           console.error("주소 검색 서비스를 불러오지 못했습니다.");
         }}
       />
@@ -544,11 +546,12 @@ export default function CheckoutPage() {
                   <span className="text-sm text-gray-500">(모의 결제)</span>
                 </h2>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
                     type="button"
+                    disabled={isPaying}
                     onClick={() => setPaymentMethod("card")}
-                    className={`rounded-xl border p-5 text-center transition ${
+                    className={`rounded-xl border p-5 text-center transition disabled:cursor-not-allowed ${
                       paymentMethod === "card"
                         ? "border-black bg-gray-50 font-bold"
                         : "border-gray-200 hover:bg-gray-50"
@@ -560,8 +563,9 @@ export default function CheckoutPage() {
 
                   <button
                     type="button"
+                    disabled={isPaying}
                     onClick={() => setPaymentMethod("easy")}
-                    className={`rounded-xl border p-5 text-center transition ${
+                    className={`rounded-xl border p-5 text-center transition disabled:cursor-not-allowed ${
                       paymentMethod === "easy"
                         ? "border-black bg-gray-50 font-bold"
                         : "border-gray-200 hover:bg-gray-50"
@@ -570,27 +574,7 @@ export default function CheckoutPage() {
                     <span className="block text-2xl">📱</span>
                     <span className="mt-2 block">모의 간편결제</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("fail")}
-                    className={`rounded-xl border p-5 text-center transition ${
-                      paymentMethod === "fail"
-                        ? "border-red-500 bg-red-50 font-bold text-red-600"
-                        : "border-gray-200 hover:bg-gray-50"
-                    }`}
-                  >
-                    <span className="block text-2xl">❌</span>
-                    <span className="mt-2 block">결제 실패 테스트</span>
-                  </button>
                 </div>
-
-                {paymentMethod === "fail" && (
-                  <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                    실패 테스트를 선택했습니다. 결제하기를 눌러도 주문은
-                    저장되지 않으며 장바구니 상품도 삭제되지 않습니다.
-                  </p>
-                )}
               </section>
             </div>
 
@@ -726,9 +710,7 @@ export default function CheckoutPage() {
                 >
                   {isPaying
                     ? "결제 처리 중..."
-                    : paymentMethod === "fail"
-                      ? "결제 실패 테스트"
-                      : `${formatPrice(totalPrice)} 결제하기`}
+                    : `${formatPrice(totalPrice)} 결제하기`}
                 </button>
 
                 <p className="mt-3 text-center text-xs leading-5 text-gray-400">
