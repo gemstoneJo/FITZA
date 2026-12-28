@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getAdminOrder, getAdminOrderItems } from "@/lib/orders";
 import { getOptionText } from "@/lib/orderOptions";
 import CancelButton from "@/app/admin/orders/cancelButton";
+import { statusLabels } from "@/lib/orderStatus";
 
 export const instant = false;
 
@@ -53,7 +54,7 @@ async function OrderDetail({ params }: Props) {
         <h2>주문 정보</h2>
         <p>주문번호: {order.order_id}</p>
         <p>주문일시: {dateTime.format(order.ordered_at)}</p>
-        <p>주문상태: {order.status === "PAID" ? "결제 완료" : "취소"}</p>
+        <p>주문상태: {statusLabels[order.status] ?? order.status}</p>
         <p>
           결제방법:{" "}
           {paymentLabels[order.payment_method] ?? order.payment_method}

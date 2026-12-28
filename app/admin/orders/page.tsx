@@ -3,6 +3,7 @@ import Link from "next/link";
 import styles from "@/app/admin/admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOrders, countOrders, ORDER_PAGE_SIZE } from "@/lib/orders";
+import { statusLabels } from "@/lib/orderStatus";
 
 export const instant = false;
 
@@ -18,6 +19,8 @@ type Props = { searchParams: Promise<{ page?: string; status?: string }> };
 const statuses = [
   { value: "", label: "전체" },
   { value: "PAID", label: "결제 완료" },
+  { value: "DELIVERING", label: "배달중" },
+  { value: "DELIVERED", label: "배달완료" },
   { value: "CANCELED", label: "취소" },
 ];
 
@@ -90,7 +93,7 @@ async function ProtectedOrdersPage({ searchParams }: Props) {
                   </td>
                   <td>{dateTime.format(order.ordered_at)}</td>
                   <td>{number.format(order.total_price)}원</td>
-                  <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
+                  <td>{statusLabels[order.status] ?? order.status}</td>
                 </tr>
               ))}
             </tbody>
