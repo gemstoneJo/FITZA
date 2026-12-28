@@ -4,11 +4,15 @@ import { pool } from "@/lib/db";
 import { DatabaseError } from "pg";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/auth";
 
 export async function createMenu(
   prevState: string,
   formData: FormData,
 ): Promise<string> {
+  // 관리자 권한 확인 후 상품 등록 요청 처리
+  await requireAdmin();
+
   const menu_id = String(formData.get("menu_id") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
   const brand = String(formData.get("brand") ?? "").trim();
@@ -139,4 +143,102 @@ export async function createMenu(
 
   revalidatePath("/admin/menus");
   redirect("/admin/menus");
+}
+// 상품 수정
+export async function updateMenu(
+  prevState: string,
+  formData: FormData,
+): Promise<string> {
+  await requireAdmin();
+
+  const menu_id = String(formData.get("menu_id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim() || null;
+  const price = String(formData.get("price") ?? "").trim();
+  const status = String(formData.get("status") ?? "").trim();
+  const stock = String(formData.get("stock") ?? "").trim() || null;
+
+  if (!menu_id || !name || !price) return "메뉴명과 가격을 입력해 주세요.";
+  if (!Number.isInteger(Number(price)) || Number(price) < 0)
+    return "가격은 0 이상의 정수로 입력해 주세요.";
+  if (stock !== null && (!Number.isInteger(Number(stock)) || Number(stock) < 0))
+    return "재고는 0 이상의 정수로 입력해 주세요.";
+  if (!["판매 중", "품절", "판매 중지"].includes(status))
+    return "상태를 다시 골라 주세요.";
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // 첫 번째: 상품 표
+    await client.query(
+      `UPDATE menus
+       SET name = $1, description = $2, status = $3, stock = $4
+       WHERE menu_id = $5`,
+      [name, description, status, stock, menu_id],
+    );
+
+    // 두 번째: 기본 옵션의 가격
+    await client.query(
+      `UPDATE menu_variants
+       SET price = $1
+       WHERE variant_id = (
+         SELECT default_variant_id FROM menus WHERE menu_id = $2
+       )`,
+      [price, menu_id],
+    );
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error(error);
+    return "상품 수정에 실패했습니다.";
+  } finally {
+    client.release();
+  }
+
+  revalidatePath("/admin/menus");
+  redirect("/admin/menus");
+}
+
+// 상품 삭제
+export async function deleteMenu(
+  prevState: string,
+  formData: FormData,
+): Promise<string> {
+  await requireAdmin();
+  const menu_id = String(formData.get("menu_id") ?? "").trim();
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // 첫 번째: 기본 옵션 연결 끊기
+    await client.query(
+      `UPDATE menus SET default_variant_id = NULL WHERE menu_id = $1`,
+      [menu_id],
+    );
+
+    // 두 번째: 옵션 지우기
+    await client.query(`DELETE FROM menu_variants WHERE menu_id = $1`, [
+      menu_id,
+    ]);
+
+    // 세 번째: 상품 지우기
+    await client.query(`DELETE FROM menus WHERE menu_id = $1`, [menu_id]);
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    // 주문이나 장바구니에서 쓰는 상품은 DB가 삭제를 막음
+    if (error instanceof DatabaseError && error.code === "23503")
+      return "주문이나 장바구니에 있는 상품이라 삭제할 수 없어요. 판매 중지로 바꿔 주세요.";
+    console.error(error);
+    return "상품 삭제에 실패했습니다.";
+  } finally {
+    client.release();
+  }
+
+  revalidatePath("/admin/menus");
+  return "";
 }

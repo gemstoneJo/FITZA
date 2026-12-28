@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import Script from "next/script";
@@ -9,17 +9,9 @@ import { getCart, saveCart } from "../../lib/cart";
 import { removeMemberCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import type { CartItem } from "../types/cart";
+import { getCartNutrition } from "@/lib/cartNutrition";
 
 type Pizza = (typeof pizzaData.items)[number];
-
-type NutritionSummary = {
-  weight: number;
-  kcal: number;
-  protein: number;
-  sugar: number;
-  saturatedFat: number;
-  sodium: number;
-};
 
 declare global {
   interface Window {
@@ -32,15 +24,6 @@ declare global {
     };
   }
 }
-
-const INITIAL_NUTRITION: NutritionSummary = {
-  weight: 0,
-  kcal: 0,
-  protein: 0,
-  sugar: 0,
-  saturatedFat: 0,
-  sodium: 0,
-};
 
 export default function CheckoutPage() {
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
@@ -122,33 +105,7 @@ export default function CheckoutPage() {
   );
 
   // 주문 영양정보 계산
-  const totalNutrition = useMemo(() => {
-    return checkoutItems.reduce((total, item) => {
-      const pizza = pizzaData.items.find(
-        (product) => product.id === item.pizzaId,
-      );
-
-      const variant = pizza?.variants.find(
-        (option) => option.id === item.variantId,
-      );
-
-      if (!variant) {
-        return total;
-      }
-
-      const nutrition = variant.whole;
-      const quantity = item.pizzaQuantity;
-
-      return {
-        weight: total.weight + variant.total_weight_g * quantity,
-        kcal: total.kcal + nutrition.kcal * quantity,
-        protein: total.protein + nutrition.protein_g * quantity,
-        sugar: total.sugar + nutrition.sugar_g * quantity,
-        saturatedFat: total.saturatedFat + nutrition.saturated_fat_g * quantity,
-        sodium: total.sodium + nutrition.sodium_mg * quantity,
-      };
-    }, INITIAL_NUTRITION);
-  }, [checkoutItems]);
+  const totalNutrition = getCartNutrition(checkoutItems);
 
   // 숫자 표시
   function formatNumber(value: number) {
@@ -583,22 +540,22 @@ export default function CheckoutPage() {
                       },
                       {
                         label: "단백질",
-                        value: totalNutrition.protein,
+                        value: totalNutrition.protein_g,
                         unit: "g",
                       },
                       {
                         label: "당류",
-                        value: totalNutrition.sugar,
+                        value: totalNutrition.sugar_g,
                         unit: "g",
                       },
                       {
                         label: "포화지방",
-                        value: totalNutrition.saturatedFat,
+                        value: totalNutrition.saturated_fat_g,
                         unit: "g",
                       },
                       {
                         label: "나트륨",
-                        value: totalNutrition.sodium,
+                        value: totalNutrition.sodium_mg,
                         unit: "mg",
                       },
                     ].map((row) => (
@@ -619,8 +576,8 @@ export default function CheckoutPage() {
                 </table>
 
                 <p className="mt-4 text-xs leading-5 text-gray-400">
-                  피자 기준 영양정보입니다. 사이드와 추가 옵션의 영양정보는 실제
-                  구성에 따라 달라질 수 있습니다.
+                  토핑·사이드·음료까지 더한 값입니다. 음료는 총중량에서 빠져
+                  있습니다.
                 </p>
               </section>
 

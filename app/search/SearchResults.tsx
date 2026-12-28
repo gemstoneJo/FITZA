@@ -223,7 +223,7 @@ export default function SearchResults({
       (item) => item.id === pizza.default_variant_id,
     ) as PizzaVariant | undefined;
 
-    const sliceCount = variant?.source_total_slices || 1;
+    const sliceCount = variant?.source_total_slices || 8;
 
     return {
       kcal: variant ? Math.round(variant.whole.kcal / sliceCount) : 0,
