@@ -10,6 +10,8 @@ import { getCart, saveCart } from "../../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";
+import type { BadgeRule } from "@/lib/types";
+import { getMatchedBadges } from "@/lib/badgeMatch";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
@@ -22,7 +24,13 @@ const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
 
-export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
+export default function HomePage({
+  authMenu,
+  badgeRules,
+}: {
+  authMenu?: ReactNode;
+  badgeRules: BadgeRule[];
+}) {
   const router = useRouter();
 
   const [searchInput, setSearchInput] = useState("");
@@ -834,6 +842,17 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                   <div className="mb-3 flex gap-2 text-xs">
                     <span className="border px-2 py-1">영양 정보</span>
                     <span className="border px-2 py-1">메뉴 비교</span>
+                    {variant &&
+                      getMatchedBadges(variant.whole, badgeRules).map(
+                        (rule) => (
+                          <span
+                            key={rule.badge}
+                            className="bg-black px-2 py-1 text-white"
+                          >
+                            {rule.label}
+                          </span>
+                        ),
+                      )}
                   </div>
 
                   <h3 className="text-lg font-bold">

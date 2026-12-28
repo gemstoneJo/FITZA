@@ -11,6 +11,24 @@ type Props = {
 
 export default function EditForm({ menu, action }: Props) {
   const [state, formAction, pending] = useActionState(action, "");
+  const nutrients = [
+    {
+      name: "total_weight_g",
+      label: "총 중량 (g)",
+      value: menu.total_weight_g,
+    },
+    { name: "kcal", label: "열량 (kcal)", value: menu.kcal },
+    { name: "protein_g", label: "단백질 (g)", value: menu.protein_g },
+    {
+      name: "saturated_fat_g",
+      label: "포화지방 (g)",
+      value: menu.saturated_fat_g,
+    },
+    { name: "sodium_mg", label: "나트륨 (mg)", value: menu.sodium_mg },
+    { name: "sugar_g", label: "당류 (g)", value: menu.sugar_g },
+    { name: "carbs_g", label: "탄수화물 (g)", value: menu.carbs_g },
+    { name: "fat_g", label: "지방 (g)", value: menu.fat_g },
+  ];
 
   return (
     <form action={formAction}>
@@ -57,6 +75,19 @@ export default function EditForm({ menu, action }: Props) {
             defaultValue={menu.stock ?? ""}
           />
         </label>
+        {nutrients.map((item) => (
+          <label key={item.name}>
+            {item.label}
+            <input
+              name={item.name}
+              type="number"
+              min="0"
+              step="0.1"
+              defaultValue={item.value ?? ""}
+              required={item.name !== "total_weight_g"}
+            />
+          </label>
+        ))}
         <button type="submit" disabled={pending}>
           {pending ? "저장 중..." : "저장"}
         </button>

@@ -157,6 +157,15 @@ export async function updateMenu(
   const price = String(formData.get("price") ?? "").trim();
   const status = String(formData.get("status") ?? "").trim();
   const stock = String(formData.get("stock") ?? "").trim() || null;
+  const total_weight_g =
+    String(formData.get("total_weight_g") ?? "").trim() || null;
+  const kcal = String(formData.get("kcal") ?? "").trim();
+  const protein_g = String(formData.get("protein_g") ?? "").trim();
+  const saturated_fat_g = String(formData.get("saturated_fat_g") ?? "").trim();
+  const sodium_mg = String(formData.get("sodium_mg") ?? "").trim();
+  const sugar_g = String(formData.get("sugar_g") ?? "").trim();
+  const carbs_g = String(formData.get("carbs_g") ?? "").trim();
+  const fat_g = String(formData.get("fat_g") ?? "").trim();
 
   if (!menu_id || !name || !price) return "메뉴명과 가격을 입력해 주세요.";
   if (!Number.isInteger(Number(price)) || Number(price) < 0)
@@ -165,6 +174,25 @@ export async function updateMenu(
     return "재고는 0 이상의 정수로 입력해 주세요.";
   if (!["판매 중", "품절", "판매 중지"].includes(status))
     return "상태를 다시 골라 주세요.";
+
+  const nutrients = [
+    kcal,
+    protein_g,
+    saturated_fat_g,
+    sodium_mg,
+    sugar_g,
+    carbs_g,
+    fat_g,
+  ];
+  for (const value of nutrients) {
+    if (!value || Number.isNaN(Number(value)) || Number(value) < 0)
+      return "영양성분은 0 이상의 숫자로 입력해 주세요.";
+  }
+  if (
+    total_weight_g !== null &&
+    (Number.isNaN(Number(total_weight_g)) || Number(total_weight_g) < 0)
+  )
+    return "중량은 0 이상의 숫자로 입력해 주세요.";
 
   const client = await pool.connect();
   try {
@@ -178,14 +206,27 @@ export async function updateMenu(
       [name, description, status, stock, menu_id],
     );
 
-    // 두 번째: 기본 옵션의 가격
+    // 두 번째: 기본 옵션의 가격과 영양성분
     await client.query(
       `UPDATE menu_variants
-       SET price = $1
+       SET price = $1, total_weight_g = $3, kcal = $4, protein_g = $5,
+           saturated_fat_g = $6, sodium_mg = $7, sugar_g = $8,
+           carbs_g = $9, fat_g = $10
        WHERE variant_id = (
          SELECT default_variant_id FROM menus WHERE menu_id = $2
        )`,
-      [price, menu_id],
+      [
+        price,
+        menu_id,
+        total_weight_g,
+        kcal,
+        protein_g,
+        saturated_fat_g,
+        sodium_mg,
+        sugar_g,
+        carbs_g,
+        fat_g,
+      ],
     );
 
     await client.query("COMMIT");
