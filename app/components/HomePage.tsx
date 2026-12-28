@@ -3,13 +3,13 @@
 import type { FormEvent, ReactNode } from "react";
 import type { PizzaVariant } from "../types/pizza";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCart, saveCart } from "../../lib/cart";
 import { getMemberCart, mergeGuestCart } from "../cart/actions";
 import { createClient } from "@/lib/supabase/client";
 import pizzaData from "../../data/Pizza.json";
-import Image from "next/image";
 
 const ITEMS_PER_PAGE = 3;
 const MAX_COMPARE = 3;
@@ -43,13 +43,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
   const [recentLoaded, setRecentLoaded] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
 
-  // 장바구니 개수
   const [cartCount, setCartCount] = useState(0);
 
-  // 장바구니 동기화 중복 실행 방지
   const cartSyncPromise = useRef<Promise<void> | null>(null);
-
-  // 최근 본 상품 및 비교 상품 비동기 조회 순서 관리
   const recentRequestId = useRef(0);
   const compareRequestId = useRef(0);
 
@@ -61,7 +57,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     new Set(products.map((pizza) => pizza.category)),
   );
 
-  // 장바구니 클릭: 회원은 바로 이동, 비회원은 로그인 확인
+  // 장바구니 클릭
   async function handleCartClick() {
     try {
       const supabase = createClient();
@@ -77,18 +73,15 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
         return;
       }
 
-      // 로그인 회원이면 장바구니로 이동
       if (session?.user) {
         router.push("/cart");
         return;
       }
 
-      // 비회원이면 로그인 여부 확인
       const shouldLogin = window.confirm(
         "장바구니는 로그인 후 이용할 수 있습니다.\n로그인하시겠습니까?",
       );
 
-      // 예를 누르면 로그인 페이지로 이동
       if (shouldLogin) {
         router.push("/login?next=/cart");
       }
@@ -187,9 +180,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     try {
       let currentUserId = userId;
 
-      // userId가 전달되지 않은 최초 접속/새로고침 상황에서는 로그인 상태 확인
       if (currentUserId === undefined) {
         const supabase = createClient();
+
         const {
           data: { user },
           error,
@@ -235,7 +228,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     }
   }
 
-  // 비교 상품 불러오기: 비회원과 회원 계정별 저장소 분리
+  // 비교 상품 불러오기
   async function loadCompareProducts(userId?: string | null) {
     const requestId = ++compareRequestId.current;
     setCompareLoaded(false);
@@ -243,7 +236,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     let storageKey = GUEST_COMPARE_STORAGE_KEY;
 
     try {
-      // 기존 공용 비교 목록은 비회원 목록으로 한 번만 이전
       const oldCompareIds = localStorage.getItem("fitza-compare");
 
       if (
@@ -261,6 +253,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
       if (currentUserId === undefined) {
         const supabase = createClient();
+
         const {
           data: { user },
           error,
@@ -299,7 +292,6 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
       console.error("비교 상품 불러오기 실패:", error);
 
       if (requestId === compareRequestId.current) {
-        // 파싱 오류가 나도 현재 사용자 저장소를 정확히 지정
         setCompareStorageKey(storageKey);
         setCompareIds([]);
         setCompareLoaded(true);
@@ -314,7 +306,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     localStorage.setItem(compareStorageKey, JSON.stringify(compareIds));
   }, [compareIds, compareLoaded, compareStorageKey]);
 
-  // 최초 접속 시 현재 로그인 상태에 맞는 비교 상품 불러오기
+  // 최초 접속 시 비교 상품 불러오기
   useEffect(() => {
     void loadCompareProducts();
   }, [products]);
@@ -357,10 +349,11 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     };
   }, [products]);
 
-  // 최근 본 상품 기록 비우기: 현재 사용자 저장소만 삭제
+  // 최근 본 상품 기록 비우기
   async function clearRecentProducts() {
     try {
       const supabase = createClient();
+
       const {
         data: { user },
         error,
@@ -378,12 +371,14 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     }
   }
 
+  // 검색
   function handleMenuSearch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSearch(searchInput.trim());
     setPage(1);
   }
 
+  // 비교 상품 추가 및 제거
   function toggleCompare(id: string) {
     setCompareIds((current) => {
       if (current.includes(id)) {
@@ -411,6 +406,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     .map((id) => products.find((pizza) => pizza.id === id))
     .filter((pizza) => pizza !== undefined);
 
+  // 상품 필터 및 정렬
   const filteredProducts = useMemo(() => {
     let result = products.filter((pizza) => {
       const matchesSearch = pizza.name
@@ -513,12 +509,12 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
     <div className="min-h-screen bg-white text-black">
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <a href="/" className="text-3xl font-bold">
+          <Link href="/" className="text-3xl font-bold">
             FITZA
-          </a>
+          </Link>
 
           <nav className="flex flex-wrap items-center gap-5 text-sm">
-            <a href="/">메뉴</a>
+            <Link href="/">메뉴</Link>
             <a href="#brands">브랜드 비교</a>
           </nav>
 
@@ -533,6 +529,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </form>
 
           <div className="flex items-center gap-4 text-sm">
+            {/* 최근 본 상품 */}
             <div className="relative">
               <button
                 type="button"
@@ -546,7 +543,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                 <span className="text-lg" aria-hidden="true">
                   🕘
                 </span>
+
                 <span>최근 본 상품</span>
+
                 <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
                   {recentProducts.length}
                 </span>
@@ -589,23 +588,29 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                             onClick={() => setRecentOpen(false)}
                             className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
-                            <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-gray-100 text-xs text-gray-400">
-                              <Image
-                                src={pizza.image_url}
-                                alt={pizza.name}
-                                width={64}
-                                height={64}
-                                className="h-full w-full object-contain"
-                              />
+                            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden bg-gray-100 text-xs text-gray-400">
+                              {pizza.image_url?.trim() ? (
+                                <Image
+                                  src={pizza.image_url}
+                                  alt={pizza.name}
+                                  width={64}
+                                  height={64}
+                                  className="h-full w-full object-contain"
+                                />
+                              ) : (
+                                <span>이미지 없음</span>
+                              )}
                             </div>
 
                             <div className="min-w-0">
                               <p className="text-xs text-gray-500">
                                 {pizza.brand}
                               </p>
+
                               <p className="mt-1 truncate font-semibold">
                                 {pizza.name}
                               </p>
+
                               <p className="mt-1 text-sm">
                                 {variant?.price.toLocaleString("ko-KR") ?? "-"}
                                 원
@@ -668,6 +673,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </div>
         </section>
 
+        {/* 메뉴 검색 및 필터 */}
         <section className="my-10">
           <div className="flex flex-wrap items-center gap-3">
             <span className="whitespace-nowrap text-sm font-semibold">
@@ -772,6 +778,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </div>
         </section>
 
+        {/* 인기 메뉴 */}
         <section id="popular" className="my-12">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-2xl font-bold">
@@ -805,17 +812,23 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
 
               return (
                 <article key={pizza.id} className="border p-4">
+                  {/* 상품 이미지 */}
                   <Link
                     href={`/menu/${pizza.id}`}
-                    className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-gray-400 hover:bg-gray-200"
+                    className="mb-4 flex aspect-square items-center justify-center overflow-hidden bg-gray-100 text-gray-400"
+                    aria-label={`${pizza.name} 상세 페이지`}
                   >
-                    <Image
-                      src={pizza.image_url}
-                      alt={pizza.name}
-                      width={400}
-                      height={400}
-                      className="h-full w-full object-contain"
-                    />
+                    {pizza.image_url?.trim() ? (
+                      <Image
+                        src={pizza.image_url}
+                        alt={pizza.name}
+                        width={500}
+                        height={500}
+                        className="h-full w-full object-contain transition-transform duration-200 hover:scale-105"
+                      />
+                    ) : (
+                      <span className="text-sm">이미지 준비 중</span>
+                    )}
                   </Link>
 
                   <div className="mb-3 flex gap-2 text-xs">
@@ -902,6 +915,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           )}
         </section>
 
+        {/* 최근 본 상품 */}
         {recentLoaded && (
           <section id="recent-products" className="my-14 border-t pt-10">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -940,14 +954,18 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                       href={`/menu/${pizza.id}`}
                       className="border p-4 transition hover:bg-gray-50"
                     >
-                      <div className="mb-4 flex aspect-square items-center justify-center bg-gray-100 text-sm text-gray-400">
-                        <Image
-                          src={pizza.image_url}
-                          alt={pizza.name}
-                          width={400}
-                          height={400}
-                          className="h-full w-full object-contain"
-                        />
+                      <div className="mb-4 flex aspect-square items-center justify-center overflow-hidden bg-gray-100 text-sm text-gray-400">
+                        {pizza.image_url?.trim() ? (
+                          <Image
+                            src={pizza.image_url}
+                            alt={pizza.name}
+                            width={400}
+                            height={400}
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <span>이미지 준비 중</span>
+                        )}
                       </div>
 
                       <p className="text-sm text-gray-500">{pizza.brand}</p>
@@ -969,6 +987,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </section>
         )}
 
+        {/* 비교하기 */}
         <section id="comparison" className="my-14 border p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1100,6 +1119,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           )}
         </section>
 
+        {/* 신상품 */}
         <section id="new-products" className="my-14 border-t pt-10">
           <h2 className="mb-6 text-2xl font-bold">신상품</h2>
           <div className="border p-8 text-center text-gray-500">
@@ -1107,6 +1127,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           </div>
         </section>
 
+        {/* 브랜드 */}
         <section id="brands" className="my-12 border-y py-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="flex flex-wrap gap-6 font-semibold">
