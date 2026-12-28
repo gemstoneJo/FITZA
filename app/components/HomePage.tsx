@@ -995,6 +995,9 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
               <p className="mt-2 text-sm text-gray-500">
                 상품을 최대 3개까지 선택할 수 있습니다.
               </p>
+              <p className="mt-1 text-xs text-gray-400">
+                영양정보는 토핑을 제외한 피자 한 판 기준입니다.
+              </p>
             </div>
 
             <span className="text-sm font-semibold">
@@ -1009,7 +1012,7 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[500px] border-collapse text-sm">
+                <table className="w-full min-w-[600px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-100">
                       <th className="border p-3 text-left">항목</th>
@@ -1047,42 +1050,102 @@ export default function HomePage({ authMenu }: { authMenu?: ReactNode }) {
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">1조각 열량</td>
+                      <td className="border p-3 font-semibold">탄수화물</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const sliceCount = variant?.source_total_slices || 8;
-
-                        const kcal = variant
-                          ? Math.round(variant.whole.kcal / sliceCount)
-                          : 0;
-
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {kcal.toLocaleString("ko-KR")} kcal
+                            {variant?.whole.carbs_g != null
+                              ? `${variant.whole.carbs_g.toLocaleString("ko-KR")} g`
+                              : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
                     <tr>
-                      <td className="border p-3 font-semibold">1조각 나트륨</td>
+                      <td className="border p-3 font-semibold">단백질</td>
                       {compareProducts.map((pizza) => {
                         const variant = pizza.variants.find(
                           (item) => item.id === pizza.default_variant_id,
                         ) as PizzaVariant | undefined;
 
-                        const slices = variant?.source_total_slices || 8;
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.protein_g != null
+                              ? `${variant.whole.protein_g.toLocaleString("ko-KR")} g`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
 
-                        const sodium = variant
-                          ? Math.round(variant.whole.sodium_mg / slices)
-                          : 0;
+                    <tr>
+                      <td className="border p-3 font-semibold">지방</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
-                            {sodium.toLocaleString("ko-KR")} mg
+                            {variant?.whole.fat_g != null
+                              ? `${variant.whole.fat_g.toLocaleString("ko-KR")} g`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">당류</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.sugar_g != null
+                              ? `${variant.whole.sugar_g.toLocaleString("ko-KR")} g`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">포화지방</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.saturated_fat_g != null
+                              ? `${variant.whole.saturated_fat_g.toLocaleString("ko-KR")} g`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="border p-3 font-semibold">나트륨</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = pizza.variants.find(
+                          (item) => item.id === pizza.default_variant_id,
+                        ) as PizzaVariant | undefined;
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.sodium_mg != null
+                              ? `${variant.whole.sodium_mg.toLocaleString("ko-KR")} mg`
+                              : "-"}
                           </td>
                         );
                       })}
