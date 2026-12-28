@@ -60,7 +60,7 @@ export async function getAdminOrderItems(
      JOIN menu_variants v ON v.variant_id = i.variant_id
      JOIN menus m ON m.menu_id = v.menu_id
      LEFT JOIN order_item_toppings ot ON ot.order_item_id = i.order_item_id
-     LEFT JOIN toppings t ON t.topping_id = ot.toping_id
+     LEFT JOIN toppings t ON t.topping_id = ot.topping_id
      WHERE i.order_id = $1
      GROUP BY i.order_item_id, m.name, v.size, v.option
      ORDER BY i.order_item_id`,
