@@ -27,7 +27,7 @@ async function ProtectedStatisticsPage() {
           COUNT(*) AS count,
           SUM(total_price - delivery_fee) AS sales
    FROM orders
-   WHERE status = 'PAID'
+   WHERE status <> 'CANCELED'
    GROUP BY date
    ORDER BY date`,
   );
@@ -46,7 +46,7 @@ async function ProtectedStatisticsPage() {
    JOIN order_items oi ON o.order_id = oi.order_id
    JOIN menu_variants v ON oi.variant_id = v.variant_id
    JOIN menus m ON v.menu_id = m.menu_id
-   WHERE o.status = 'PAID'
+   WHERE o.status <> 'CANCELED'
    GROUP BY date, m.category, m.brand
    ORDER BY date, m.category, m.brand`,
   );
