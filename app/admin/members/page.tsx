@@ -43,7 +43,8 @@ async function ProtectedMembersPage({ searchParams }: Props) {
             <thead>
               <tr>
                 <th>이름</th>
-                <th>이메일</th>`<th>가입일</th>
+                <th>이메일</th>
+                <th>가입일</th>
                 <th>상세</th>
               </tr>
             </thead>

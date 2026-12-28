@@ -46,3 +46,23 @@ export type AdminTopping = {
   image_url: string | null;
   stock: number | null;
 };
+
+// 관리자 주문 상세
+export type AdminOrderDetail = AdminOrder & {
+  receiver_name: string;
+  phone: string;
+  address: string;
+  request_note: string | null;
+  payment_method: string;
+  delivery_fee: number;
+};
+
+// 관리자 주문 상품
+export type AdminOrderItem = {
+  order_item_id: string;
+  name: string;
+  size: string | null;
+  option: string | null;
+  quantity: number;
+  unit_price: number;
+};
