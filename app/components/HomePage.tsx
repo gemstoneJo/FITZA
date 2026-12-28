@@ -20,6 +20,11 @@ const COMPARE_STORAGE_PREFIX = "fitza-compare-";
 const MAX_RECENT = 10;
 const RECENT_STORAGE_PREFIX = "fitza-recently-viewed-";
 
+// 영양정보 소수점 반올림
+function formatNutrition(value: number | null | undefined): string {
+  return value != null ? Math.round(value).toLocaleString("ko-KR") : "-";
+}
+
 const PIZZA_SCHOOL_URL = "http://pizzaschool.net/";
 const NO_MORE_PIZZA_URL = "https://nomorepizza.co.kr/";
 const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
@@ -46,6 +51,11 @@ export default function HomePage({
   const [compareStorageKey, setCompareStorageKey] = useState(
     GUEST_COMPARE_STORAGE_KEY,
   );
+
+  // 비교담기에서 상품별로 선택한 사이즈·도우 variant ID
+  const [compareVariantIds, setCompareVariantIds] = useState<
+    Record<string, string>
+  >({});
 
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [recentLoaded, setRecentLoaded] = useState(false);
@@ -390,6 +400,12 @@ export default function HomePage({
   function toggleCompare(id: string) {
     setCompareIds((current) => {
       if (current.includes(id)) {
+        setCompareVariantIds((previous) => {
+          const next = { ...previous };
+          delete next[id];
+          return next;
+        });
+
         return current.filter((item) => item !== id);
       }
 
@@ -404,11 +420,29 @@ export default function HomePage({
 
   function clearCompare() {
     setCompareIds([]);
+    setCompareVariantIds({});
   }
 
   const compareProducts = products.filter((pizza) =>
     compareIds.includes(pizza.id),
   );
+
+  // 비교 상품별 현재 선택된 variant 가져오기
+  function getCompareVariant(pizza: (typeof products)[number]) {
+    const selectedId = compareVariantIds[pizza.id];
+
+    return (pizza.variants.find((item) => item.id === selectedId) ??
+      pizza.variants.find((item) => item.id === pizza.default_variant_id) ??
+      pizza.variants[0]) as PizzaVariant | undefined;
+  }
+
+  // 비교 상품의 사이즈·도우 변경
+  function handleCompareVariantChange(pizzaId: string, variantId: string) {
+    setCompareVariantIds((current) => ({
+      ...current,
+      [pizzaId]: variantId,
+    }));
+  }
 
   const recentProducts = recentIds
     .map((id) => products.find((pizza) => pizza.id === id))
@@ -1044,6 +1078,7 @@ export default function HomePage({
                   </thead>
 
                   <tbody>
+                    {/* 브랜드 */}
                     <tr>
                       <td className="border p-3 font-semibold">브랜드</td>
                       {compareProducts.map((pizza) => (
@@ -1053,12 +1088,44 @@ export default function HomePage({
                       ))}
                     </tr>
 
+                    {/* 사이즈 및 도우 선택 */}
+                    <tr>
+                      <td className="border p-3 font-semibold">
+                        사이즈 / 도우
+                      </td>
+
+                      {compareProducts.map((pizza) => {
+                        const selectedVariant = getCompareVariant(pizza);
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            <select
+                              value={selectedVariant?.id ?? ""}
+                              onChange={(e) =>
+                                handleCompareVariantChange(
+                                  pizza.id,
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full min-w-36 border border-gray-300 bg-white px-3 py-2 text-sm"
+                              aria-label={`${pizza.name} 사이즈 및 도우 선택`}
+                            >
+                              {pizza.variants.map((variant) => (
+                                <option key={variant.id} value={variant.id}>
+                                  {variant.size} - {variant.option}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    {/* 가격 */}
                     <tr>
                       <td className="border p-3 font-semibold">가격</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        );
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
@@ -1068,108 +1135,135 @@ export default function HomePage({
                       })}
                     </tr>
 
+                    {/* 총중량 */}
+                    <tr>
+                      <td className="border p-3 font-semibold">총중량</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = getCompareVariant(pizza);
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.total_weight_g != null
+                              ? `${formatNutrition(variant.total_weight_g)} g`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    {/* 열량 */}
+                    <tr>
+                      <td className="border p-3 font-semibold">열량</td>
+                      {compareProducts.map((pizza) => {
+                        const variant = getCompareVariant(pizza);
+
+                        return (
+                          <td key={pizza.id} className="border p-3 text-center">
+                            {variant?.whole.kcal != null
+                              ? `${formatNutrition(variant.whole.kcal)} kcal`
+                              : "-"}
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    {/* 탄수화물 */}
                     <tr>
                       <td className="border p-3 font-semibold">탄수화물</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.carbs_g != null
-                              ? `${variant.whole.carbs_g.toLocaleString("ko-KR")} g`
+                              ? `${formatNutrition(variant.whole.carbs_g)} g`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 단백질 */}
                     <tr>
                       <td className="border p-3 font-semibold">단백질</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.protein_g != null
-                              ? `${variant.whole.protein_g.toLocaleString("ko-KR")} g`
+                              ? `${formatNutrition(variant.whole.protein_g)} g`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 총지방 */}
                     <tr>
-                      <td className="border p-3 font-semibold">지방</td>
+                      <td className="border p-3 font-semibold">총지방</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.fat_g != null
-                              ? `${variant.whole.fat_g.toLocaleString("ko-KR")} g`
+                              ? `${formatNutrition(variant.whole.fat_g)} g`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 당류 */}
                     <tr>
                       <td className="border p-3 font-semibold">당류</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.sugar_g != null
-                              ? `${variant.whole.sugar_g.toLocaleString("ko-KR")} g`
+                              ? `${formatNutrition(variant.whole.sugar_g)} g`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 포화지방 */}
                     <tr>
                       <td className="border p-3 font-semibold">포화지방</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.saturated_fat_g != null
-                              ? `${variant.whole.saturated_fat_g.toLocaleString("ko-KR")} g`
+                              ? `${formatNutrition(variant.whole.saturated_fat_g)} g`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 나트륨 */}
                     <tr>
                       <td className="border p-3 font-semibold">나트륨</td>
                       {compareProducts.map((pizza) => {
-                        const variant = pizza.variants.find(
-                          (item) => item.id === pizza.default_variant_id,
-                        ) as PizzaVariant | undefined;
+                        const variant = getCompareVariant(pizza);
 
                         return (
                           <td key={pizza.id} className="border p-3 text-center">
                             {variant?.whole.sodium_mg != null
-                              ? `${variant.whole.sodium_mg.toLocaleString("ko-KR")} mg`
+                              ? `${formatNutrition(variant.whole.sodium_mg)} mg`
                               : "-"}
                           </td>
                         );
                       })}
                     </tr>
 
+                    {/* 상품 제거 */}
                     <tr>
                       <td className="border p-3 font-semibold">상품 제거</td>
                       {compareProducts.map((pizza) => (

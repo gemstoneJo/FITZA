@@ -4,13 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { addMemberCart } from "../../cart/actions";
+import { getSideDrinkInventory } from "../../checkout/actions";
 import { getRecentStorageKey } from "../../../lib/recentlyViewed";
 import { createClient } from "@/lib/supabase/client";
 import type { CartItem } from "../../types/cart";
+import type { SideDrinkInventory } from "../../checkout/actions";
 import pizzaData from "../../../data/Pizza.json";
 import Image from "next/image";
 
 type Pizza = (typeof pizzaData.items)[number];
+
+type PizzaWithInventory = Pizza & {
+  description?: string | null;
+  status?: string | null;
+  stock?: number | null;
+};
 
 type Nutrition = {
   kcal: number;
@@ -62,7 +70,7 @@ function normalizeNutrition(value: Nutrition): Nutrition {
   };
 }
 
-export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
+export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
   const router = useRouter();
 
   const [variantId, setVariantId] = useState(pizza.default_variant_id);
@@ -83,6 +91,60 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     {},
   );
 
+  // DB 사이드·음료 정보
+  const [sideDrinkInventory, setSideDrinkInventory] = useState<
+    Record<string, SideDrinkInventory>
+  >({});
+
+  const [isSideDrinkLoading, setIsSideDrinkLoading] = useState(true);
+  const [sideDrinkError, setSideDrinkError] = useState("");
+
+  // DB 사이드·음료 조회
+  useEffect(() => {
+    let active = true;
+
+    async function loadSideDrinkInventory() {
+      try {
+        setIsSideDrinkLoading(true);
+        setSideDrinkError("");
+
+        const rows = await getSideDrinkInventory();
+
+        if (!active) return;
+
+        const inventoryMap: Record<string, SideDrinkInventory> = {};
+
+        rows.forEach((row: SideDrinkInventory) => {
+          inventoryMap[row.menuId] = row;
+        });
+
+        setSideDrinkInventory(inventoryMap);
+      } catch (error) {
+        console.error("사이드·음료 DB 조회 실패:", error);
+
+        if (active) {
+          setSideDrinkError("사이드 및 음료 정보를 불러오지 못했습니다.");
+        }
+      } finally {
+        if (active) {
+          setIsSideDrinkLoading(false);
+        }
+      }
+    }
+
+    void loadSideDrinkInventory();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 피자 재고 및 판매 상태
+  const stock = Math.max(0, Number(pizza.stock ?? 0));
+  const isSelling = pizza.status === "판매 중";
+  const isAvailable = isSelling && stock > 0;
+  const isStockExceeded = pizzaQuantity > stock;
+
   // 최근 본 상품 저장
   useEffect(() => {
     let isMounted = true;
@@ -102,9 +164,9 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
           if (Array.isArray(parsed)) {
             recentIds = parsed.filter(
-              (id): id is string =>
+              (id: unknown): id is string =>
                 typeof id === "string" &&
-                pizzaData.items.some((item) => item.id === id),
+                pizzaData.items.some((item: Pizza) => item.id === id),
             );
           }
         }
@@ -115,7 +177,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
         const updatedIds = [
           pizza.id,
-          ...recentIds.filter((id) => id !== pizza.id),
+          ...recentIds.filter((id: string) => id !== pizza.id),
         ].slice(0, maxRecent);
 
         localStorage.setItem(storageKey, JSON.stringify(updatedIds));
@@ -142,6 +204,13 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
     setSelectedSides({});
     setSelectedDrinks({});
   }, [pizza.id, pizza.default_variant_id]);
+
+  // 피자 재고보다 수량이 많아지면 자동 조정
+  useEffect(() => {
+    if (stock > 0 && pizzaQuantity > stock) {
+      setPizzaQuantity(stock);
+    }
+  }, [stock, pizzaQuantity]);
 
   // 로그인 후 장바구니 자동 추가
   useEffect(() => {
@@ -214,7 +283,9 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   }, []);
 
   const selectedVariant =
-    pizza.variants.find((item) => item.id === variantId) ?? pizza.variants[0];
+    pizza.variants.find(
+      (item: Pizza["variants"][number]) => item.id === variantId,
+    ) ?? pizza.variants[0];
 
   if (!selectedVariant) {
     return <p className="p-10 text-black">피자 옵션을 찾을 수 없습니다.</p>;
@@ -223,71 +294,132 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   const slices = 8;
 
   const availableToppings = pizzaData.toppings.filter(
-    (item) => item.scope === "all_pizzas",
+    (item: (typeof pizzaData.toppings)[number]) => item.scope === "all_pizzas",
   );
 
   const availableSides = pizzaData.sides;
   const availableDrinks = pizzaData.drinks;
 
   const selectedToppingItems = availableToppings.filter(
-    (item) => (selectedToppings[item.id] ?? 0) > 0,
+    (item: (typeof pizzaData.toppings)[number]) =>
+      (selectedToppings[item.id] ?? 0) > 0,
   );
 
   const selectedSideItems = availableSides.filter(
-    (item) => (selectedSides[item.id] ?? 0) > 0,
+    (item: (typeof pizzaData.sides)[number]) =>
+      (selectedSides[item.id] ?? 0) > 0,
   );
 
-  const selectedDrinkItems = availableDrinks.flatMap((drink) => {
-    const quantity = selectedDrinks[drink.id] ?? 0;
-    if (quantity <= 0) return [];
-    return [{ drink, quantity }];
-  });
+  const selectedDrinkItems = availableDrinks.flatMap(
+    (drink: (typeof pizzaData.drinks)[number]) => {
+      const quantity = selectedDrinks[drink.id] ?? 0;
+      if (quantity <= 0) return [];
+      return [{ drink, quantity }];
+    },
+  );
+
+  // DB에 등록된 사이드·음료만 선택 가능
+  function getOptionInventory(id: string) {
+    return sideDrinkInventory[id];
+  }
+
+  function getOptionStock(id: string) {
+    return Math.max(0, Number(getOptionInventory(id)?.stock ?? 0));
+  }
+
+  function isOptionAvailable(id: string) {
+    const item = getOptionInventory(id);
+
+    return (
+      !isSideDrinkLoading &&
+      !!item &&
+      item.status === "판매 중" &&
+      getOptionStock(id) > 0
+    );
+  }
+
+  function getOptionPrice(id: string) {
+    return Number(getOptionInventory(id)?.price ?? 0);
+  }
 
   const toppingPrice = selectedToppingItems.reduce(
-    (sum, item) => sum + item.price * (selectedToppings[item.id] ?? 0),
+    (sum: number, item: (typeof pizzaData.toppings)[number]) =>
+      sum + item.price * (selectedToppings[item.id] ?? 0),
     0,
   );
 
   const toppingWeight = selectedToppingItems.reduce(
-    (sum, item) => sum + item.weight_g * (selectedToppings[item.id] ?? 0),
+    (sum: number, item: (typeof pizzaData.toppings)[number]) =>
+      sum + item.weight_g * (selectedToppings[item.id] ?? 0),
     0,
   );
 
-  const toppingNutrition = selectedToppingItems.reduce((sum, item) => {
-    const quantity = selectedToppings[item.id] ?? 0;
-    addNutrition(sum, normalizeNutrition(item.per_addition), quantity);
-    return sum;
-  }, emptyNutrition());
+  const toppingNutrition = selectedToppingItems.reduce(
+    (sum: Nutrition, item: (typeof pizzaData.toppings)[number]) => {
+      const quantity = selectedToppings[item.id] ?? 0;
+      addNutrition(sum, normalizeNutrition(item.per_addition), quantity);
+      return sum;
+    },
+    emptyNutrition(),
+  );
 
+  // 사이드 가격은 DB 가격 사용
   const sidePrice = selectedSideItems.reduce(
-    (sum, item) => sum + item.price * selectedSides[item.id],
+    (sum: number, item: (typeof pizzaData.sides)[number]) =>
+      sum + getOptionPrice(item.id) * selectedSides[item.id],
     0,
   );
 
   const sideWeight = selectedSideItems.reduce(
-    (sum, item) => sum + item.total_weight_g * selectedSides[item.id],
+    (sum: number, item: (typeof pizzaData.sides)[number]) =>
+      sum + item.total_weight_g * selectedSides[item.id],
     0,
   );
 
-  const sideNutrition = selectedSideItems.reduce((sum, item) => {
-    addNutrition(sum, normalizeNutrition(item.whole), selectedSides[item.id]);
-    return sum;
-  }, emptyNutrition());
+  const sideNutrition = selectedSideItems.reduce(
+    (sum: Nutrition, item: (typeof pizzaData.sides)[number]) => {
+      addNutrition(sum, normalizeNutrition(item.whole), selectedSides[item.id]);
+      return sum;
+    },
+    emptyNutrition(),
+  );
 
+  // 음료 가격은 DB 가격 사용
   const drinkPrice = selectedDrinkItems.reduce(
-    (sum, item) => sum + item.drink.price * item.quantity,
+    (
+      sum: number,
+      item: {
+        drink: (typeof pizzaData.drinks)[number];
+        quantity: number;
+      },
+    ) => sum + getOptionPrice(item.drink.id) * item.quantity,
     0,
   );
 
   const drinkVolume = selectedDrinkItems.reduce(
-    (sum, item) => sum + item.drink.volume_ml * item.quantity,
+    (
+      sum: number,
+      item: {
+        drink: (typeof pizzaData.drinks)[number];
+        quantity: number;
+      },
+    ) => sum + item.drink.volume_ml * item.quantity,
     0,
   );
 
-  const drinkNutrition = selectedDrinkItems.reduce((sum, item) => {
-    addNutrition(sum, normalizeNutrition(item.drink.whole), item.quantity);
-    return sum;
-  }, emptyNutrition());
+  const drinkNutrition = selectedDrinkItems.reduce(
+    (
+      sum: Nutrition,
+      item: {
+        drink: (typeof pizzaData.drinks)[number];
+        quantity: number;
+      },
+    ) => {
+      addNutrition(sum, normalizeNutrition(item.drink.whole), item.quantity);
+      return sum;
+    },
+    emptyNutrition(),
+  );
 
   const pizzaNutrition = normalizeNutrition(selectedVariant.whole);
 
@@ -364,24 +496,36 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   }
 
   function changeSide(id: string, change: number) {
+    if (change > 0 && !isOptionAvailable(id)) return;
+
     setSelectedSides((previous) => {
       const next = { ...previous };
       const quantity = (next[id] ?? 0) + change;
 
-      if (quantity <= 0) delete next[id];
-      else next[id] = quantity;
+      if (quantity <= 0) {
+        delete next[id];
+      } else {
+        if (quantity > getOptionStock(id)) return previous;
+        next[id] = quantity;
+      }
 
       return next;
     });
   }
 
   function changeDrink(id: string, change: number) {
+    if (change > 0 && !isOptionAvailable(id)) return;
+
     setSelectedDrinks((previous) => {
       const next = { ...previous };
       const quantity = (next[id] ?? 0) + change;
 
-      if (quantity <= 0) delete next[id];
-      else next[id] = quantity;
+      if (quantity <= 0) {
+        delete next[id];
+      } else {
+        if (quantity > getOptionStock(id)) return previous;
+        next[id] = quantity;
+      }
 
       return next;
     });
@@ -390,6 +534,39 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
   // 장바구니에 현재 선택한 상품 담기
   async function handleAddToCart() {
     if (isAdding) return;
+
+    if (!isAvailable) {
+      window.alert(
+        pizza.status !== "판매 중"
+          ? "현재 판매 중인 상품이 아닙니다."
+          : "현재 재고가 없습니다.",
+      );
+      return;
+    }
+
+    if (pizzaQuantity > stock) {
+      window.alert(`현재 재고는 ${stock}개입니다.`);
+      return;
+    }
+
+    if (isSideDrinkLoading || sideDrinkError) {
+      window.alert("사이드 및 음료 정보를 확인한 뒤 다시 시도해주세요.");
+      return;
+    }
+
+    for (const [id, quantity] of Object.entries(selectedSides)) {
+      if (!isOptionAvailable(id) || quantity > getOptionStock(id)) {
+        window.alert("선택한 사이드의 판매 상태 또는 재고를 확인해주세요.");
+        return;
+      }
+    }
+
+    for (const [id, quantity] of Object.entries(selectedDrinks)) {
+      if (!isOptionAvailable(id) || quantity > getOptionStock(id)) {
+        window.alert("선택한 음료의 판매 상태 또는 재고를 확인해주세요.");
+        return;
+      }
+    }
 
     setIsAdding(true);
 
@@ -415,7 +592,6 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
 
       if (error) throw error;
 
-      // 비회원: 선택한 상품 저장 후 로그인 질문 모달 표시
       if (!session) {
         sessionStorage.setItem(PENDING_CART_KEY, JSON.stringify(cartItem));
 
@@ -501,10 +677,31 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   <h2 className="mt-2 text-2xl font-black">{pizza.name}</h2>
                   <p className="mt-2 text-sm text-gray-700">{pizza.category}</p>
 
+                  {pizza.description && (
+                    <p className="mt-3 text-sm leading-6 text-gray-600">
+                      {pizza.description}
+                    </p>
+                  )}
+
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800">
-                      판매 데이터 연결
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        isAvailable
+                          ? "bg-green-100 text-green-800"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {isAvailable
+                        ? "판매 중"
+                        : pizza.status !== "판매 중"
+                          ? "판매 중지"
+                          : "품절"}
                     </span>
+
+                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold">
+                      재고 {numberFormat(stock)}개
+                    </span>
+
                     <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold">
                       {selectedVariant.size}
                     </span>
@@ -527,7 +724,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               </p>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                {pizza.variants.map((variant) => (
+                {pizza.variants.map((variant: Pizza["variants"][number]) => (
                   <button
                     key={variant.id}
                     type="button"
@@ -569,49 +766,51 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {availableToppings.map((topping) => {
-                    const quantity = selectedToppings[topping.id] ?? 0;
+                  {availableToppings.map(
+                    (topping: (typeof pizzaData.toppings)[number]) => {
+                      const quantity = selectedToppings[topping.id] ?? 0;
 
-                    return (
-                      <div
-                        key={topping.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
-                      >
-                        <div>
-                          <p className="font-bold">{topping.name}</p>
-                          <p className="mt-1 text-sm text-gray-600">
-                            +{numberFormat(topping.price)}원 ·{" "}
-                            {topping.weight_g}g
-                          </p>
-                          {topping.estimated_nutrients.length > 0 && (
-                            <p className="mt-1 text-xs text-orange-700">
-                              일부 영양값 추정치
+                      return (
+                        <div
+                          key={topping.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
+                        >
+                          <div>
+                            <p className="font-bold">{topping.name}</p>
+                            <p className="mt-1 text-sm text-gray-600">
+                              +{numberFormat(topping.price)}원 ·{" "}
+                              {topping.weight_g}g
                             </p>
-                          )}
-                        </div>
+                            {topping.estimated_nutrients.length > 0 && (
+                              <p className="mt-1 text-xs text-orange-700">
+                                일부 영양값 추정치
+                              </p>
+                            )}
+                          </div>
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => changeTopping(topping.id, -1)}
-                            className="h-8 w-8 rounded-full border font-bold"
-                          >
-                            −
-                          </button>
-                          <span className="w-4 text-center font-bold">
-                            {quantity}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => changeTopping(topping.id, 1)}
-                            className="h-8 w-8 rounded-full bg-black font-bold text-white"
-                          >
-                            +
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => changeTopping(topping.id, -1)}
+                              className="h-8 w-8 rounded-full border font-bold"
+                            >
+                              −
+                            </button>
+                            <span className="w-4 text-center font-bold">
+                              {quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => changeTopping(topping.id, 1)}
+                              className="h-8 w-8 rounded-full bg-black font-bold text-white"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    },
+                  )}
                 </div>
               )}
             </div>
@@ -620,96 +819,162 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
               <h3 className="text-lg font-black">사이드 추가</h3>
               <p className="mb-4 mt-1 text-sm text-gray-600">사이드 메뉴</p>
 
-              <div className="space-y-3">
-                {availableSides.map((side) => {
-                  const quantity = selectedSides[side.id] ?? 0;
+              {isSideDrinkLoading ? (
+                <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+                  사이드 메뉴를 불러오는 중입니다.
+                </p>
+              ) : sideDrinkError ? (
+                <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+                  {sideDrinkError}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {availableSides.map(
+                    (side: (typeof pizzaData.sides)[number]) => {
+                      const quantity = selectedSides[side.id] ?? 0;
+                      const dbItem = getOptionInventory(side.id);
+                      const available = isOptionAvailable(side.id);
+                      const currentStock = getOptionStock(side.id);
 
-                  return (
-                    <div
-                      key={side.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
-                    >
-                      <div>
-                        <p className="font-bold">{side.name}</p>
-                        <p className="mt-1 text-sm text-gray-600">
-                          {numberFormat(side.price)}원 · {side.total_weight_g}g
-                        </p>
-                      </div>
+                      return (
+                        <div
+                          key={side.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
+                        >
+                          <div>
+                            <p className="font-bold">{side.name}</p>
+                            <p className="mt-1 text-sm text-gray-600">
+                              {dbItem
+                                ? `${numberFormat(dbItem.price)}원`
+                                : "DB 등록 정보 없음"}{" "}
+                              · {side.total_weight_g}g
+                            </p>
+                            <p
+                              className={`mt-1 text-xs font-semibold ${
+                                available ? "text-green-700" : "text-red-600"
+                              }`}
+                            >
+                              {!dbItem
+                                ? "판매 정보 없음"
+                                : dbItem.status !== "판매 중"
+                                  ? "판매 중지"
+                                  : currentStock <= 0
+                                    ? "품절"
+                                    : `재고 ${currentStock}개`}
+                            </p>
+                          </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => changeSide(side.id, -1)}
-                          className="h-8 w-8 rounded-full border font-bold"
-                        >
-                          −
-                        </button>
-                        <span className="w-4 text-center font-bold">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => changeSide(side.id, 1)}
-                          className="h-8 w-8 rounded-full bg-black font-bold text-white"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => changeSide(side.id, -1)}
+                              disabled={quantity <= 0}
+                              className="h-8 w-8 rounded-full border font-bold disabled:opacity-40"
+                            >
+                              −
+                            </button>
+                            <span className="w-4 text-center font-bold">
+                              {quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => changeSide(side.id, 1)}
+                              disabled={!available || quantity >= currentStock}
+                              className="h-8 w-8 rounded-full bg-black font-bold text-white disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
               <h3 className="text-lg font-black">음료 추가</h3>
 
-              <div className="mt-4 space-y-3">
-                {availableDrinks.map((drink) => {
-                  const quantity = selectedDrinks[drink.id] ?? 0;
+              {isSideDrinkLoading ? (
+                <p className="mt-4 rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
+                  음료 메뉴를 불러오는 중입니다.
+                </p>
+              ) : sideDrinkError ? (
+                <p className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+                  {sideDrinkError}
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {availableDrinks.map(
+                    (drink: (typeof pizzaData.drinks)[number]) => {
+                      const quantity = selectedDrinks[drink.id] ?? 0;
+                      const dbItem = getOptionInventory(drink.id);
+                      const available = isOptionAvailable(drink.id);
+                      const currentStock = getOptionStock(drink.id);
 
-                  return (
-                    <div
-                      key={drink.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
-                    >
-                      <div>
-                        <p className="font-bold">
-                          {drink.name}
-                          {drink.is_zero && (
-                            <span className="ml-2 text-xs text-green-700">
-                              ZERO
+                      return (
+                        <div
+                          key={drink.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3"
+                        >
+                          <div>
+                            <p className="font-bold">
+                              {drink.name}
+                              {drink.is_zero && (
+                                <span className="ml-2 text-xs text-green-700">
+                                  ZERO
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-1 text-sm text-gray-600">
+                              {drink.volume_ml}ml ·{" "}
+                              {dbItem
+                                ? `${numberFormat(dbItem.price)}원`
+                                : "DB 등록 정보 없음"}
+                            </p>
+                            <p
+                              className={`mt-1 text-xs font-semibold ${
+                                available ? "text-green-700" : "text-red-600"
+                              }`}
+                            >
+                              {!dbItem
+                                ? "판매 정보 없음"
+                                : dbItem.status !== "판매 중"
+                                  ? "판매 중지"
+                                  : currentStock <= 0
+                                    ? "품절"
+                                    : `재고 ${currentStock}개`}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => changeDrink(drink.id, -1)}
+                              disabled={quantity <= 0}
+                              className="h-8 w-8 rounded-full border font-bold disabled:opacity-40"
+                            >
+                              −
+                            </button>
+                            <span className="w-4 text-center font-bold">
+                              {quantity}
                             </span>
-                          )}
-                        </p>
-                        <p className="mt-1 text-sm text-gray-600">
-                          {drink.volume_ml}ml · {numberFormat(drink.price)}원
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => changeDrink(drink.id, -1)}
-                          className="h-8 w-8 rounded-full border font-bold"
-                        >
-                          −
-                        </button>
-                        <span className="w-4 text-center font-bold">
-                          {quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => changeDrink(drink.id, 1)}
-                          className="h-8 w-8 rounded-full bg-black font-bold text-white"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                            <button
+                              type="button"
+                              onClick={() => changeDrink(drink.id, 1)}
+                              disabled={!available || quantity >= currentStock}
+                              className="h-8 w-8 rounded-full bg-black font-bold text-white disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-5">
@@ -721,15 +986,21 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   onClick={() =>
                     setPizzaQuantity((quantity) => Math.max(1, quantity - 1))
                   }
-                  className="h-10 w-10 rounded-full border text-lg font-bold"
+                  disabled={pizzaQuantity <= 1}
+                  className="h-10 w-10 rounded-full border text-lg font-bold disabled:opacity-40"
                 >
                   −
                 </button>
                 <span className="text-xl font-black">{pizzaQuantity}</span>
                 <button
                   type="button"
-                  onClick={() => setPizzaQuantity((quantity) => quantity + 1)}
-                  className="h-10 w-10 rounded-full bg-black text-lg font-bold text-white"
+                  onClick={() =>
+                    setPizzaQuantity((quantity) =>
+                      Math.min(stock, quantity + 1),
+                    )
+                  }
+                  disabled={!isAvailable || pizzaQuantity >= stock}
+                  className="h-10 w-10 rounded-full bg-black text-lg font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   +
                 </button>
@@ -737,6 +1008,10 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   피자 1판은 임시 {slices}조각 기준
                 </span>
               </div>
+
+              <p className="mt-2 text-xs text-gray-500">
+                구매 가능 수량: 최대 {numberFormat(stock)}개
+              </p>
 
               <div className="mt-5 rounded-xl bg-orange-50 p-4">
                 <p className="font-bold">토핑 추가 전후</p>
@@ -789,7 +1064,7 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   { value: "slice", label: "1조각" },
                   { value: "whole", label: "한 판" },
                   { value: "order", label: "전체 주문" },
-                ].map((item) => (
+                ].map((item: { value: string; label: string }) => (
                   <button
                     key={item.value}
                     type="button"
@@ -878,38 +1153,54 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 </p>
               ) : (
                 <div className="mt-3 space-y-3 text-sm">
-                  {selectedToppingItems.map((item) => (
-                    <div key={item.id} className="flex justify-between">
-                      <span>
-                        토핑 · {item.name} × {selectedToppings[item.id]}
-                      </span>
-                      <strong>
-                        {numberFormat(item.price * selectedToppings[item.id])}원
-                      </strong>
-                    </div>
-                  ))}
+                  {selectedToppingItems.map(
+                    (item: (typeof pizzaData.toppings)[number]) => (
+                      <div key={item.id} className="flex justify-between">
+                        <span>
+                          토핑 · {item.name} × {selectedToppings[item.id]}
+                        </span>
+                        <strong>
+                          {numberFormat(item.price * selectedToppings[item.id])}
+                          원
+                        </strong>
+                      </div>
+                    ),
+                  )}
 
-                  {selectedSideItems.map((item) => (
-                    <div key={item.id} className="flex justify-between">
-                      <span>
-                        사이드 · {item.name} × {selectedSides[item.id]}
-                      </span>
-                      <strong>
-                        {numberFormat(item.price * selectedSides[item.id])}원
-                      </strong>
-                    </div>
-                  ))}
+                  {selectedSideItems.map(
+                    (item: (typeof pizzaData.sides)[number]) => (
+                      <div key={item.id} className="flex justify-between">
+                        <span>
+                          사이드 · {item.name} × {selectedSides[item.id]}
+                        </span>
+                        <strong>
+                          {numberFormat(
+                            getOptionPrice(item.id) * selectedSides[item.id],
+                          )}
+                          원
+                        </strong>
+                      </div>
+                    ),
+                  )}
 
-                  {selectedDrinkItems.map((item) => (
-                    <div key={item.drink.id} className="flex justify-between">
-                      <span>
-                        음료 · {item.drink.name} × {item.quantity}
-                      </span>
-                      <strong>
-                        {numberFormat(item.drink.price * item.quantity)}원
-                      </strong>
-                    </div>
-                  ))}
+                  {selectedDrinkItems.map(
+                    (item: {
+                      drink: (typeof pizzaData.drinks)[number];
+                      quantity: number;
+                    }) => (
+                      <div key={item.drink.id} className="flex justify-between">
+                        <span>
+                          음료 · {item.drink.name} × {item.quantity}
+                        </span>
+                        <strong>
+                          {numberFormat(
+                            getOptionPrice(item.drink.id) * item.quantity,
+                          )}
+                          원
+                        </strong>
+                      </div>
+                    ),
+                  )}
                 </div>
               )}
 
@@ -924,10 +1215,28 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  disabled={isAdding}
+                  disabled={
+                    isAdding ||
+                    !isAvailable ||
+                    isStockExceeded ||
+                    isSideDrinkLoading ||
+                    !!sideDrinkError
+                  }
                   className="mt-4 w-full rounded-xl bg-orange-500 px-4 py-3 font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isAdding ? "확인 및 저장 중..." : "장바구니 담기"}
+                  {!isAvailable
+                    ? pizza.status !== "판매 중"
+                      ? "판매 중지된 상품"
+                      : "품절"
+                    : isSideDrinkLoading
+                      ? "메뉴 정보 확인 중..."
+                      : sideDrinkError
+                        ? "메뉴 정보 조회 실패"
+                        : isAdding
+                          ? "확인 및 저장 중..."
+                          : isStockExceeded
+                            ? "재고 수량 초과"
+                            : "장바구니 담기"}
                 </button>
 
                 <p className="mt-2 text-xs text-gray-600">
@@ -981,10 +1290,8 @@ export default function PizzaDetail({ pizza }: { pizza: Pizza }) {
                   if (dialog === "login") {
                     const next = `${window.location.pathname}?resumeCart=1`;
 
-                    // 로그인 페이지로 이동하기 전에 기존 모달 닫기
                     setDialog(null);
 
-                    // 새 페이지로 이동해 이전 모달 상태 초기화
                     window.location.href = `/login?next=${encodeURIComponent(next)}`;
                   } else {
                     router.push("/cart");
