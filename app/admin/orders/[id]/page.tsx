@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import styles from "@/app/admin/admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOrder, getAdminOrderItems } from "@/lib/orders";
+import { getOptionText } from "@/lib/orderOptions";
 
 export const instant = false;
 
@@ -75,6 +76,7 @@ async function OrderDetail({ params }: Props) {
                 <th>상품명</th>
                 <th>옵션</th>
                 <th>토핑</th>
+                <th>사이드·음료</th>
                 <th>수량</th>
                 <th>단가</th>
               </tr>
@@ -84,7 +86,12 @@ async function OrderDetail({ params }: Props) {
                 <tr key={item.order_item_id}>
                   <td>{item.name}</td>
                   <td>{item.size ? `${item.size} ${item.option}` : "-"}</td>
-                  <td>{item.toppings ?? "-"}</td>
+                  <td>
+                    {item.toppings ?? (getOptionText(item.new_toppings) || "-")}
+                  </td>
+                  <td>
+                    {getOptionText({ ...item.sides, ...item.drinks }) || "-"}
+                  </td>
                   <td>{item.quantity}개</td>
                   <td>{number.format(item.unit_price)}원</td>
                 </tr>

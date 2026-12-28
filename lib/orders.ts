@@ -55,6 +55,7 @@ export async function getAdminOrderItems(
   await connection();
   const result = await pool.query<AdminOrderItem>(
     `SELECT i.order_item_id, m.name, v.size, v.option, i.quantity, i.unit_price,
+                i.toppings AS new_toppings, i.sides, i.drinks,
             STRING_AGG(t.name || ' ' || ot.quantity || '개', ', ') AS toppings
      FROM order_items i
      JOIN menu_variants v ON v.variant_id = i.variant_id

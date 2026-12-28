@@ -66,4 +66,7 @@ export type AdminOrderItem = {
   quantity: number;
   unit_price: number;
   toppings: string | null;
+  new_toppings: Record<string, number>;
+  sides: Record<string, number>;
+  drinks: Record<string, number>;
 };
