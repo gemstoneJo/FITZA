@@ -61,7 +61,7 @@ async function ProtectedStatisticsPage() {
           oi.sides, oi.drinks
    FROM orders o
    JOIN order_items oi ON o.order_id = oi.order_id
-   WHERE o.status = 'PAID'`,
+      WHERE o.status <> 'CANCELED'`,
   );
 
   const daily = new Map<
