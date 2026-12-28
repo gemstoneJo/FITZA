@@ -5,6 +5,7 @@ import styles from "@/app/admin/admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOrder, getAdminOrderItems } from "@/lib/orders";
 import { getOptionText } from "@/lib/orderOptions";
+import CancelButton from "@/app/admin/orders/cancelButton";
 
 export const instant = false;
 
@@ -59,6 +60,7 @@ async function OrderDetail({ params }: Props) {
         </p>
         <p>배달비: {number.format(order.delivery_fee)}원</p>
         <p>결제금액: {number.format(order.total_price)}원</p>
+        {order.status === "PAID" && <CancelButton order_id={order.order_id} />}
       </section>
       <section className={`${styles.card} ${styles.recentOrders}`}>
         <h2>배송 정보</h2>
