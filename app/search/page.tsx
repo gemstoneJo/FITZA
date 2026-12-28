@@ -1,4 +1,5 @@
 import SearchResults from "./SearchResults";
+import { getBadgeRules } from "@/lib/badges";
 
 type SearchPageProps = {
   searchParams: Promise<{
@@ -11,5 +12,7 @@ export const instant = false;
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const { q = "" } = await searchParams;
 
-  return <SearchResults initialQuery={q} />;
+  const badgeRules = await getBadgeRules();
+
+  return <SearchResults initialQuery={q} badgeRules={badgeRules} />;
 }

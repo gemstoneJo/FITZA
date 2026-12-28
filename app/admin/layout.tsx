@@ -10,6 +10,7 @@ const menus = [
   { label: "대시보드", href: "/admin" },
   { label: "주문 관리", href: "/admin/orders" },
   { label: "상품 관리", href: "/admin/menus" },
+  { label: "배지 기준", href: "/admin/badges" },
   { label: "회원 관리", href: "/admin/members" },
   { label: "통계", href: "/admin/statistics" },
 ];
@@ -17,15 +18,17 @@ const menus = [
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
-  // 로그인 및 권한 거부 화면에는 관리자 운영 메뉴 미표시.
+  // 로그인 및 권한 거부 화면에는 관리자 운영 메뉴 미표시
   if (pathname === "/admin/login" || pathname === "/admin/denied") {
     return children;
   }
 
-  // 현재 주소 하나로 상단 경로와 왼쪽 메뉴 강조를 맞춰요.
-  // 예: /admin/statistics → 상단에 '운영 메뉴 / 통계', 왼쪽에서 '통계' 강조.
-  const currentMenu = menus.find((menu) => menu.href === pathname);
-
+  // 현재 주소 하나로 상단 경로와 왼쪽 메뉴 강조
+  const currentMenu = menus.find((menu) =>
+    menu.href === "/admin"
+      ? pathname === menu.href
+      : pathname === menu.href || pathname.startsWith(`${menu.href}/`),
+  );
   return (
     <div className={styles.adminShell}>
       <header className={styles.adminTopbar}>
@@ -70,7 +73,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </nav>
         </aside>
 
-        {/* 상단·왼쪽 메뉴는 공유하고, 주소에 맞는 기존 페이지가 이 자리에 들어와요. */}
+        {/* 상단·왼쪽 메뉴는 공유하고, 주소에 맞는 기존 페이지가 이 자리에 들어옴 */}
         <div className={styles.adminContent}>{children}</div>
       </div>
     </div>

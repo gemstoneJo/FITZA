@@ -14,6 +14,7 @@ import {
 import type { CartItem } from "../types/cart";
 import Image from "next/image";
 import { getCartNutrition } from "@/lib/cartNutrition";
+import { getDailyGoal, type DailyGoal } from "./goalActions";
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -60,6 +61,9 @@ export default function CartPage() {
     "general",
   );
 
+  // 인바디로 계산한 하루 목표
+  const [goal, setGoal] = useState<DailyGoal | null>(null);
+
   // 회원 장바구니 여부 및 로딩 상태
   const [isMemberCart, setIsMemberCart] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -94,6 +98,16 @@ export default function CartPage() {
 
     loadCart();
   }, []);
+
+  // 개인 맞춤을 누르면 하루 목표 불러오기
+  async function handlePersonalBasis() {
+    setNutritionBasis("personal");
+    try {
+      setGoal(await getDailyGoal());
+    } catch (error) {
+      console.error("하루 목표 조회 실패:", error);
+    }
+  }
 
   // 메인 홈페이지로 이동
   function handleGoBack() {
@@ -646,7 +660,7 @@ export default function CartPage() {
 
                 <button
                   type="button"
-                  onClick={() => setNutritionBasis("personal")}
+                  onClick={handlePersonalBasis}
                   className={`px-3 py-2 transition ${
                     nutritionBasis === "personal"
                       ? "bg-gray-900 text-white"
@@ -660,8 +674,9 @@ export default function CartPage() {
 
             {nutritionBasis === "personal" && (
               <p className="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-5 text-gray-600">
-                개인 맞춤 영양정보는 로그인 및 인바디 정보 등록 후 이용할 수
-                있어요. 현재는 일반 기준으로 표시합니다.
+                {goal
+                  ? `인바디로 계산한 하루 목표: 열량 ${formatNumber(goal.kcal)}kcal, 단백질 ${goal.protein_g}g. 가벼운 활동 기준의 참고용 수치이고, 나머지 항목은 일반 기준이에요.`
+                  : "개인 맞춤 영양정보는 로그인 및 인바디 정보 등록 후 이용할 수 있어요. 현재는 일반 기준으로 표시합니다."}
               </p>
             )}
 
@@ -696,10 +711,16 @@ export default function CartPage() {
                         row.key as keyof typeof perPersonNutrition
                       ];
 
-                    const percent =
-                      row.daily && nutritionBasis === "general"
-                        ? Math.round((personValue / row.daily) * 100)
-                        : null;
+                    // 개인 맞춤이면 열량과 단백질만 내 목표로 바꾸기
+                    let daily = row.daily;
+                    if (nutritionBasis === "personal" && goal) {
+                      if (row.key === "kcal") daily = goal.kcal;
+                      if (row.key === "protein_g") daily = goal.protein_g;
+                    }
+
+                    const percent = daily
+                      ? Math.round((personValue / daily) * 100)
+                      : null;
 
                     return (
                       <tr key={row.key} className="hover:bg-gray-50">

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import styles from "./admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOrders } from "@/lib/orders";
+import { statusLabels } from "@/lib/orderStatus";
 
 export const instant = false;
 
@@ -69,7 +70,7 @@ async function ProtectedAdminPage() {
     `SELECT COUNT(*) AS count,
             COALESCE(SUM(total_price - delivery_fee), 0) AS sales
      FROM orders
-     WHERE status = 'PAID'
+     WHERE status <> 'CANCELED'
        AND (ordered_at AT TIME ZONE 'Asia/Seoul')::date = $1::date`,
     [today],
   );
@@ -78,7 +79,7 @@ async function ProtectedAdminPage() {
   const sales = Number(todayRows[0].sales);
 
   // 주문 관리의 최신순 조회 함수 재사용. 첫 5건만 추출.
-  const recentOrders = (await getAdminOrders(1)).slice(0, 5);
+  const recentOrders = (await getAdminOrders(1, "")).slice(0, 5);
 
   // 주문 상품의 옵션 ID와 메뉴 ID를 연결하여 상품 정보 조회.
   // ANY: 최근 주문 5개에 포함된 상품만 조회.
@@ -174,8 +175,15 @@ async function ProtectedAdminPage() {
                       {items.length > 1 ? ` 외 ${items.length - 1}종` : ""}
                     </td>
                     <td>{number.format(order.total_price)}원</td>
-                    <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
-                    <td>연결 예정</td>
+                    <td>{statusLabels[order.status] ?? order.status}</td>
+                    <td>
+                      <Link
+                        href={`/admin/orders/${order.order_id}`}
+                        className="underline"
+                      >
+                        상세 보기
+                      </Link>
+                    </td>
                   </tr>
                 );
               })}
