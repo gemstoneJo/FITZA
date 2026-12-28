@@ -10,7 +10,7 @@ import {
 export default function OrdersPage() {
   return (
     <main className="mx-auto w-full max-w-2xl p-6">
-      <Link href="/mypage" className="text-sm text-gray-500 hover:underline">
+      <Link href="/mypage" className="fitza-back">
         ←마이페이지
       </Link>
       <h1 className="mb-6 mt-2 text-2xl font-bold">주문 내역</h1>

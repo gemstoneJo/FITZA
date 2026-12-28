@@ -30,8 +30,8 @@ export default function BrandsPage() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-5xl px-6 py-10">
-        <Link href="/" className="text-sm underline">
-          홈으로
+        <Link href="/" className="fitza-back">
+          ← 홈으로
         </Link>
         <h1 className="mt-4 text-3xl font-bold">브랜드 영양 비교</h1>
         <p className="mt-2 text-[#5a5e66]">

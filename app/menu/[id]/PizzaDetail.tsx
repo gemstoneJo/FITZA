@@ -657,10 +657,7 @@ export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
     <main className="min-h-screen bg-[#f7f7f5] px-4 py-8 text-black md:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-block text-sm font-semibold text-black"
-          >
+          <Link href="/" className="fitza-back">
             ← 메뉴 목록
           </Link>
 

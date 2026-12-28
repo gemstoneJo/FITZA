@@ -3,6 +3,16 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* FITZA 공통 디자인 색상 */
+  --primary: #c2361b;
+  --fitza-bg: #f6f4ef;
+  --fitza-surface: #ffffff;
+  --fitza-border: #e2ded5;
+  --fitza-text: #16181d;
+  --fitza-muted: #5a5e66;
+  --fitza-soft: #f0ece4;
+  --fitza-tint: #faeee9;
 }
 
 @theme inline {
@@ -16,4 +26,171 @@ body {
   background: #ffffff;
   color: #171717;
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* 고객용 페이지 및 상단 영역. 관리자 레이아웃에는 적용하지 않음. */
+.fitza-page {
+  min-height: 100vh;
+  background: var(--fitza-bg);
+  color: var(--fitza-text);
+}
+
+.fitza-header,
+.fitza-footer {
+  background: var(--fitza-surface);
+}
+
+.fitza-header {
+  border-bottom: 1px solid var(--fitza-border);
+}
+
+.fitza-footer {
+  border-top: 1px solid var(--fitza-border);
+}
+
+.fitza-brand,
+.fitza-link {
+  color: var(--primary);
+}
+
+.fitza-link:hover {
+  text-decoration: underline;
+}
+
+/* 상품 카드와 비교담기 영역 공통 외곽선 */
+.fitza-card {
+  background: var(--fitza-surface);
+  border: 1px solid var(--fitza-border);
+  border-radius: 20px;
+}
+
+.fitza-card-link:hover {
+  border-color: var(--primary);
+}
+
+.fitza-image {
+  background: var(--fitza-soft);
+  border-radius: 14px;
+}
+
+.fitza-hero-media {
+  background: var(--fitza-soft);
+  border-color: var(--fitza-border);
+  color: var(--fitza-muted);
+}
+
+.fitza-divider {
+  border-color: var(--fitza-border);
+}
+
+.fitza-empty {
+  background: var(--fitza-soft);
+  border: 1px solid var(--fitza-border);
+  border-radius: 14px;
+}
+
+/* 입력창 및 드롭다운 공통 스타일 */
+.fitza-control {
+  border: 1px solid var(--fitza-border);
+  border-radius: 12px;
+  background: var(--fitza-surface);
+  color: var(--fitza-text);
+}
+
+.fitza-control:focus-visible,
+.fitza-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 기본 버튼, 주요 작업 버튼, 선택 상태를 구분 */
+.fitza-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 1px solid var(--fitza-border);
+  border-radius: 12px;
+  background: var(--fitza-surface);
+  color: var(--fitza-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fitza-button:hover:not(:disabled) {
+  background: var(--fitza-soft);
+}
+
+.fitza-button.fitza-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.fitza-button.fitza-primary:hover:not(:disabled) {
+  background: #a82e17;
+}
+
+.fitza-button.fitza-active {
+  background: var(--fitza-text);
+  border-color: var(--fitza-text);
+  color: #fff;
+}
+
+.fitza-button.fitza-active:hover:not(:disabled) {
+  background: #30343a;
+}
+
+.fitza-button:disabled {
+  cursor: not-allowed;
+}
+
+.fitza-pill {
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+}
+
+.fitza-tag,
+.fitza-badge {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.fitza-tag {
+  border: 1px solid var(--fitza-border);
+  color: var(--fitza-muted);
+}
+
+.fitza-badge {
+  background: var(--fitza-tint);
+  color: #9a2b16;
+}
+
+/* 비교표는 기존 가로 스크롤과 데이터 구조 유지 */
+.fitza-table th,
+.fitza-table td {
+  border-color: var(--fitza-border);
+}
+
+.fitza-table thead tr {
+  background: var(--fitza-soft);
+}
+
+/* 이전 화면으로 이동하는 버튼 공통 디자인 */
+.fitza-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--fitza-border);
+  border-radius: 12px;
+  background: var(--fitza-surface);
+  color: var(--fitza-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fitza-back:hover {
+  background: var(--fitza-soft);
 }

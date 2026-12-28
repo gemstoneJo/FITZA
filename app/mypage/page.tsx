@@ -6,7 +6,7 @@ import WithdrawButton from "./WithdrawButton";
 export default function MyPage() {
   return (
     <main className="mx-auto w-full max-w-2xl p-6">
-      <Link href="/" className="text-sm text-gray-500 hover:underline">
+      <Link href="/" className="fitza-back">
         ← 메인으로
       </Link>
       <h1 className="mb-6 mt-2 text-2xl font-bold">마이페이지</h1>

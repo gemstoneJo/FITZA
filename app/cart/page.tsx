@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -416,17 +415,12 @@ export default function CartPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl bg-white px-4 py-10 text-black">
-      <button
-        type="button"
-        onClick={handleGoBack}
-        className="mb-6 inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm transition hover:bg-gray-100"
-      >
+      <button type="button" onClick={handleGoBack} className="fitza-back mb-6">
         <span aria-hidden="true">←</span>
         뒤로 가기
       </button>
 
       <div className="mb-8">
-        <p className="mb-2 text-sm text-gray-500">화면: 장바구니</p>
         <h1 className="text-3xl font-bold">장바구니</h1>
         <p className="mt-3 text-sm text-gray-500">
           같은 메뉴라도 옵션이 다르면 다른 줄로 담겨요 · 수량을 바꾸면 금액과

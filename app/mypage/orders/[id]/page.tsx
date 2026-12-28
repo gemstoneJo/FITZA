@@ -17,10 +17,7 @@ type Props = {
 export default function OrderDetailPage({ params }: Props) {
   return (
     <main className="mx-auto w-full max-w-2xl p-6">
-      <Link
-        href="/mypage/orders"
-        className="text-sm text-gray-500 hover:underline"
-      >
+      <Link href="/mypage/orders" className="fitza-back">
         ← 주문 내역
       </Link>
       <h1 className="mb-6 mt-2 text-2xl font-bold">주문 상세</h1>
