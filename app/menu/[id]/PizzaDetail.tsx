@@ -11,6 +11,7 @@ import type { CartItem } from "../../types/cart";
 import type { SideDrinkInventory } from "../../checkout/actions";
 import pizzaData from "../../../data/Pizza.json";
 import Image from "next/image";
+import { getDailyGoal, type DailyGoal } from "@/app/cart/goalActions";
 
 type Pizza = (typeof pizzaData.items)[number];
 
@@ -76,6 +77,9 @@ export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
   const [variantId, setVariantId] = useState(pizza.default_variant_id);
   const [pizzaQuantity, setPizzaQuantity] = useState(1);
   const [basis, setBasis] = useState<Basis>("slice");
+  // 인바디 목표 (null이면 일반 기준)
+  const [goal, setGoal] = useState<DailyGoal | null>(null);
+  const [goalMessage, setGoalMessage] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [dialog, setDialog] = useState<DialogType>(null);
 
@@ -469,9 +473,19 @@ export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
         : orderWeight;
 
   const nutritionRows = [
-    { label: "열량", key: "kcal" as const, unit: "kcal", daily: 2000 },
+    {
+      label: "열량",
+      key: "kcal" as const,
+      unit: "kcal",
+      daily: goal?.kcal ?? 2000,
+    },
     { label: "탄수화물", key: "carbs_g" as const, unit: "g", daily: 324 },
-    { label: "단백질", key: "protein_g" as const, unit: "g", daily: 55 },
+    {
+      label: "단백질",
+      key: "protein_g" as const,
+      unit: "g",
+      daily: goal?.protein_g ?? 55,
+    },
     { label: "지방", key: "fat_g" as const, unit: "g", daily: 54 },
     { label: "당류", key: "sugar_g" as const, unit: "g", daily: 100 },
     {
@@ -482,6 +496,22 @@ export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
     },
     { label: "나트륨", key: "sodium_mg" as const, unit: "mg", daily: 2000 },
   ];
+
+  // 인바디 기준 버튼을 누르면 내 목표 불러오기
+  async function showPersonalGoal() {
+    setGoalMessage("");
+    try {
+      const result = await getDailyGoal();
+      if (!result) {
+        setGoalMessage("로그인하고 인바디 정보가 있으면 볼 수 있어요.");
+        return;
+      }
+      setGoal(result);
+    } catch (error) {
+      console.error("하루 목표 조회 실패:", error);
+      setGoalMessage("인바디 정보를 불러오지 못했어요.");
+    }
+  }
 
   function changeTopping(id: string, change: number) {
     setSelectedToppings((previous) => {
@@ -1054,10 +1084,40 @@ export default function PizzaDetail({ pizza }: { pizza: PizzaWithInventory }) {
                   </p>
                   <h2 className="mt-1 text-xl font-black">예상 영양성분</h2>
                 </div>
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold">
-                  일반 기준
-                </span>
+                <div className="flex gap-1 rounded-full bg-gray-100 p-1 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGoal(null);
+                      setGoalMessage("");
+                    }}
+                    className={`rounded-full px-3 py-1 ${
+                      goal ? "text-gray-700" : "bg-black text-white"
+                    }`}
+                  >
+                    일반 기준
+                  </button>
+                  <button
+                    type="button"
+                    onClick={showPersonalGoal}
+                    className={`rounded-full px-3 py-1 ${
+                      goal ? "bg-black text-white" : "text-gray-700"
+                    }`}
+                  >
+                    인바디 기준
+                  </button>
+                </div>
               </div>
+
+              {goalMessage && (
+                <p className="mt-3 text-xs text-orange-700">{goalMessage}</p>
+              )}
+              {goal && (
+                <p className="mt-3 text-xs leading-5 text-gray-600">
+                  열량과 단백질만 인바디 목표로 바뀌어요. 가벼운 활동 기준의
+                  참고용 수치예요.
+                </p>
+              )}
 
               <div className="my-5 grid grid-cols-3 gap-2 rounded-xl bg-gray-100 p-1">
                 {[
