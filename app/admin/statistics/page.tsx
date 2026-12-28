@@ -51,6 +51,19 @@ async function ProtectedStatisticsPage() {
    ORDER BY date, m.category, m.brand`,
   );
 
+  // 신규 주문의 사이드·음료 옵션 정보 조회.
+  const { rows: dailyExtras } = await pool.query<{
+    date: string;
+    sides: { [id: string]: number } | null;
+    drinks: { [id: string]: number } | null;
+  }>(
+    `SELECT TO_CHAR(o.ordered_at AT TIME ZONE 'Asia/Seoul', 'YYYY-MM-DD') AS date,
+          oi.sides, oi.drinks
+   FROM orders o
+   JOIN order_items oi ON o.order_id = oi.order_id
+   WHERE o.status = 'PAID'`,
+  );
+
   const daily = new Map<
     string,
     {
@@ -94,6 +107,21 @@ async function ProtectedStatisticsPage() {
       row.drink += quantity;
     }
   }
+
+  // 신규 주문의 추가 사이드·음료 판매 수량 누적.
+  for (const item of dailyExtras) {
+    const row = daily.get(item.date);
+    if (!row) continue;
+
+    for (const quantity of Object.values(item.sides ?? {})) {
+      row.side += quantity;
+    }
+
+    for (const quantity of Object.values(item.drinks ?? {})) {
+      row.drink += quantity;
+    }
+  }
+
   // 한국시간 기준 오늘 날짜를 통계 화면에 전달.
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
