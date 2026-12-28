@@ -548,10 +548,10 @@ export default function HomePage({
   }
 
   return (
-    <div className="min-h-screen bg-white text-black">
-      <header className="border-b">
+    <div className="fitza-page">
+      <header className="fitza-header">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <Link href="/" className="text-3xl font-bold">
+          <Link href="/" className="fitza-brand text-3xl font-bold">
             FITZA
           </Link>
 
@@ -566,9 +566,14 @@ export default function HomePage({
               type="text"
               name="q"
               placeholder="메뉴 이름 검색"
-              className="w-40 border px-3 py-2 text-sm"
+              className="fitza-control w-40 px-3 py-2 text-sm"
             />
-            <button type="submit">검색</button>
+            <button
+              type="submit"
+              className="fitza-button fitza-primary ml-2 px-3 py-2 text-sm"
+            >
+              검색
+            </button>
           </form>
 
           <div className="flex items-center gap-4 text-sm">
@@ -580,7 +585,7 @@ export default function HomePage({
                   void loadRecentProducts();
                   setRecentOpen((current) => !current);
                 }}
-                className="relative flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-gray-100"
+                className="fitza-button relative flex items-center gap-2 px-3 py-2"
                 aria-expanded={recentOpen}
               >
                 <span className="text-lg" aria-hidden="true">
@@ -589,13 +594,13 @@ export default function HomePage({
 
                 <span>최근 본 상품</span>
 
-                <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
+                <span className="fitza-pill px-2 py-0.5 text-xs">
                   {recentProducts.length}
                 </span>
               </button>
 
               {recentOpen && (
-                <div className="absolute right-0 top-full z-50 mt-3 w-80 border bg-white p-4 shadow-xl">
+                <div className="fitza-card absolute right-0 top-full z-50 mt-3 w-80 p-4 shadow-xl">
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="font-bold">최근 본 상품</h3>
 
@@ -669,7 +674,7 @@ export default function HomePage({
                     <button
                       type="button"
                       onClick={clearRecentProducts}
-                      className="mt-4 w-full border py-2 text-sm hover:bg-gray-100"
+                      className="fitza-button mt-4 w-full py-2 text-sm"
                     >
                       최근 본 상품 기록 비우기
                     </button>
@@ -686,7 +691,7 @@ export default function HomePage({
               <span>장바구니</span>
 
               {cartCount > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-xs font-bold text-white">
+                <span className="fitza-pill flex h-5 min-w-5 items-center justify-center px-1 text-xs font-bold">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
@@ -698,21 +703,27 @@ export default function HomePage({
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <div className="mb-6">
-          <p className="text-sm text-gray-500">화면: 메인</p>
-          <h1 className="mt-2 text-2xl font-bold">메인</h1>
-        </div>
-
-        <section className="grid min-h-72 grid-cols-1 border md:grid-cols-2">
+        <section className="fitza-card grid min-h-72 grid-cols-1 overflow-hidden lg:grid-cols-[33%_67%]">
           <div className="flex flex-col justify-center gap-5 p-8 md:p-12">
-            <h2 className="text-3xl font-bold">나에게 가장 잘 맞는 한 판</h2>
+            <h2 className="fitza-brand text-3xl font-bold">
+              맛은 취향대로,
+              <br /> 영양은 한눈에
+            </h2>
             <p className="leading-7 text-gray-600">
-              피자를 고르고 토핑에 따라 바뀌는 가격과 영양을 비교해 보세요.
+              브랜드부터 토핑까지 취향에 맞게 고르고, <br />
+              달라지는 가격과 영양성분을 비교해 보세요.
             </p>
           </div>
 
-          <div className="flex min-h-64 items-center justify-center border-t bg-gray-100 text-gray-500 md:border-l md:border-t-0">
-            피자 한 판과 영양 그래프 이미지 영역
+          <div className="fitza-hero-media flex items-center justify-center overflow-hidden">
+            <Image
+              src="/images/fitza-hero.png"
+              alt="페퍼로니 토핑 추가 전후 영양성분 비교"
+              width={1817}
+              height={866}
+              className="h-auto w-full"
+              priority
+            />
           </div>
         </section>
 
@@ -732,12 +743,12 @@ export default function HomePage({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="메뉴 이름"
-                className="h-12 w-64 border border-gray-300 px-3 text-sm"
+                className="fitza-control h-12 w-64 px-3 text-sm"
               />
 
               <button
                 type="submit"
-                className="h-12 rounded-md bg-gray-900 px-6 text-sm text-white"
+                className="fitza-button fitza-primary h-12 px-6 text-sm"
               >
                 [검색]
               </button>
@@ -747,7 +758,7 @@ export default function HomePage({
               <select
                 value={brand}
                 onChange={(e) => changeBrand(e.target.value)}
-                className="h-12 w-36 appearance-none border border-gray-300 bg-white px-4 pr-10 text-sm"
+                className="fitza-control h-12 w-36 appearance-none px-4 pr-10 text-sm"
               >
                 <option value="전체 브랜드">전체 브랜드</option>
                 {brands.map((item) => (
@@ -766,7 +777,7 @@ export default function HomePage({
               <select
                 value={category}
                 onChange={(e) => changeCategory(e.target.value)}
-                className="h-12 w-28 appearance-none border border-gray-300 bg-white px-4 pr-10 text-sm"
+                className="fitza-control h-12 w-28 appearance-none px-4 pr-10 text-sm"
               >
                 <option value="전체 메뉴">전체 메뉴</option>
                 {categories.map((item) => (
@@ -781,14 +792,12 @@ export default function HomePage({
               </span>
             </div>
 
-            <div className="ml-auto flex h-12">
+            <div className="ml-auto flex h-12 gap-2">
               <button
                 type="button"
                 onClick={() => changeSort("popular")}
-                className={`border px-5 text-sm ${
-                  sort === "popular"
-                    ? "bg-gray-900 text-white"
-                    : "bg-white text-gray-700"
+                className={`fitza-button px-5 text-sm ${
+                  sort === "popular" ? "fitza-active" : ""
                 }`}
               >
                 인기순
@@ -797,10 +806,8 @@ export default function HomePage({
               <button
                 type="button"
                 onClick={() => changeSort("high")}
-                className={`border-y border-r px-5 text-sm ${
-                  sort === "high"
-                    ? "bg-gray-900 text-white"
-                    : "bg-white text-gray-700"
+                className={`fitza-button px-5 text-sm ${
+                  sort === "high" ? "fitza-active" : ""
                 }`}
               >
                 가격 높은순
@@ -809,10 +816,8 @@ export default function HomePage({
               <button
                 type="button"
                 onClick={() => changeSort("low")}
-                className={`rounded-r-md border-y border-r px-5 text-sm ${
-                  sort === "low"
-                    ? "bg-gray-900 text-white"
-                    : "bg-white text-gray-700"
+                className={`fitza-button px-5 text-sm ${
+                  sort === "low" ? "fitza-active" : ""
                 }`}
               >
                 가격 낮은순
@@ -854,11 +859,11 @@ export default function HomePage({
               const isCompared = compareIds.includes(pizza.id);
 
               return (
-                <article key={pizza.id} className="border p-4">
+                <article key={pizza.id} className="fitza-card p-4">
                   {/* 상품 이미지 */}
                   <Link
                     href={`/menu/${pizza.id}`}
-                    className="mb-4 flex aspect-square items-center justify-center overflow-hidden bg-gray-100 text-gray-400"
+                    className="fitza-image mb-4 flex aspect-square items-center justify-center overflow-hidden text-gray-400"
                     aria-label={`${pizza.name} 상세 페이지`}
                   >
                     {pizza.image_url?.trim() ? (
@@ -875,14 +880,14 @@ export default function HomePage({
                   </Link>
 
                   <div className="mb-3 flex gap-2 text-xs">
-                    <span className="border px-2 py-1">영양 정보</span>
-                    <span className="border px-2 py-1">메뉴 비교</span>
+                    <span className="fitza-tag px-2 py-1">영양 정보</span>
+                    <span className="fitza-tag px-2 py-1">메뉴 비교</span>
                     {variant &&
                       getMatchedBadges(variant.whole, badgeRules).map(
                         (rule) => (
                           <span
                             key={rule.badge}
-                            className="bg-black px-2 py-1 text-white"
+                            className="fitza-badge px-2 py-1"
                           >
                             {rule.label}
                           </span>
@@ -905,7 +910,7 @@ export default function HomePage({
                     {variant?.price.toLocaleString("ko-KR") ?? "-"}원
                   </p>
 
-                  <div className="mt-4 border-t pt-3 text-sm text-gray-600">
+                  <div className="fitza-divider mt-4 border-t pt-3 text-sm text-gray-600">
                     <p>1조각 기준 열량: {kcal.toLocaleString("ko-KR")} kcal</p>
                     <p>
                       1조각 기준 나트륨: {sodium.toLocaleString("ko-KR")} mg
@@ -915,10 +920,8 @@ export default function HomePage({
                   <button
                     type="button"
                     onClick={() => toggleCompare(pizza.id)}
-                    className={`mt-4 w-full border px-4 py-3 text-sm ${
-                      isCompared
-                        ? "border-gray-900 bg-gray-900 text-white"
-                        : "border-gray-300 bg-white text-black hover:bg-gray-100"
+                    className={`fitza-button mt-4 w-full px-4 py-3 text-sm ${
+                      isCompared ? "fitza-active" : ""
                     }`}
                   >
                     {isCompared ? "비교담기 취소" : "비교담기"}
@@ -929,7 +932,7 @@ export default function HomePage({
           </div>
 
           {visibleProducts.length === 0 && (
-            <p className="border p-10 text-center text-gray-500">
+            <p className="fitza-card p-10 text-center text-gray-500">
               검색 결과가 없습니다.
             </p>
           )}
@@ -939,7 +942,7 @@ export default function HomePage({
               <button
                 onClick={() => setPage((current) => Math.max(1, current - 1))}
                 disabled={page === 1}
-                className="border px-4 py-2 disabled:opacity-30"
+                className="fitza-button px-4 py-2 disabled:opacity-30"
               >
                 이전
               </button>
@@ -948,8 +951,8 @@ export default function HomePage({
                 <button
                   key={number}
                   onClick={() => setPage(number)}
-                  className={`border px-4 py-2 ${
-                    page === number ? "bg-black text-white" : ""
+                  className={`fitza-button px-4 py-2 ${
+                    page === number ? "fitza-active" : ""
                   }`}
                 >
                   {number}
@@ -961,7 +964,7 @@ export default function HomePage({
                   setPage((current) => Math.min(totalPages, current + 1))
                 }
                 disabled={page === totalPages}
-                className="border px-4 py-2 disabled:opacity-30"
+                className="fitza-button px-4 py-2 disabled:opacity-30"
               >
                 다음
               </button>
@@ -971,7 +974,10 @@ export default function HomePage({
 
         {/* 최근 본 상품 */}
         {recentLoaded && (
-          <section id="recent-products" className="my-14 border-t pt-10">
+          <section
+            id="recent-products"
+            className="fitza-divider my-14 border-t pt-10"
+          >
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-bold">최근 본 상품</h2>
@@ -984,7 +990,7 @@ export default function HomePage({
                 <button
                   type="button"
                   onClick={clearRecentProducts}
-                  className="border px-4 py-2 text-sm hover:bg-gray-100"
+                  className="fitza-button px-4 py-2 text-sm"
                 >
                   기록 비우기
                 </button>
@@ -992,7 +998,7 @@ export default function HomePage({
             </div>
 
             {recentProducts.length === 0 ? (
-              <p className="border bg-gray-50 p-8 text-center text-gray-500">
+              <p className="fitza-empty p-8 text-center text-gray-500">
                 아직 최근 본 상품이 없습니다. 피자 메뉴를 선택해 보세요.
               </p>
             ) : (
@@ -1006,9 +1012,9 @@ export default function HomePage({
                     <Link
                       key={pizza.id}
                       href={`/menu/${pizza.id}`}
-                      className="border p-4 transition hover:bg-gray-50"
+                      className="fitza-card fitza-card-link p-4 transition"
                     >
-                      <div className="mb-4 flex aspect-square items-center justify-center overflow-hidden bg-gray-100 text-sm text-gray-400">
+                      <div className="fitza-image mb-4 flex aspect-square items-center justify-center overflow-hidden text-sm text-gray-400">
                         {pizza.image_url?.trim() ? (
                           <Image
                             src={pizza.image_url}
@@ -1030,7 +1036,7 @@ export default function HomePage({
                         {variant?.price.toLocaleString("ko-KR") ?? "-"}원
                       </p>
 
-                      <p className="mt-3 text-sm text-orange-600">
+                      <p className="fitza-link mt-3 text-sm">
                         상품 다시 보기 →
                       </p>
                     </Link>
@@ -1042,7 +1048,7 @@ export default function HomePage({
         )}
 
         {/* 비교하기 */}
-        <section id="comparison" className="my-14 border p-6">
+        <section id="comparison" className="fitza-card my-14 p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-2xl font-bold">비교담기</h2>
@@ -1060,13 +1066,13 @@ export default function HomePage({
           </div>
 
           {compareProducts.length === 0 ? (
-            <p className="border bg-gray-50 p-8 text-center text-gray-500">
+            <p className="fitza-empty p-8 text-center text-gray-500">
               비교할 상품을 담아주세요.
             </p>
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] border-collapse text-sm">
+                <table className="fitza-table w-full min-w-[600px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-100">
                       <th className="border p-3 text-left">항목</th>
@@ -1108,7 +1114,7 @@ export default function HomePage({
                                   e.target.value,
                                 )
                               }
-                              className="w-full min-w-36 border border-gray-300 bg-white px-3 py-2 text-sm"
+                              className="fitza-control w-full min-w-36 px-3 py-2 text-sm"
                               aria-label={`${pizza.name} 사이즈 및 도우 선택`}
                             >
                               {pizza.variants.map((variant) => (
@@ -1272,7 +1278,7 @@ export default function HomePage({
                           <button
                             type="button"
                             onClick={() => toggleCompare(pizza.id)}
-                            className="border px-3 py-2 hover:bg-gray-100"
+                            className="fitza-button px-3 py-2"
                           >
                             제거
                           </button>
@@ -1287,7 +1293,7 @@ export default function HomePage({
                 <button
                   type="button"
                   onClick={clearCompare}
-                  className="border px-5 py-3 text-sm hover:bg-gray-100"
+                  className="fitza-button px-5 py-3 text-sm"
                 >
                   비교담기 전체 비우기
                 </button>
@@ -1297,15 +1303,18 @@ export default function HomePage({
         </section>
 
         {/* 신상품 */}
-        <section id="new-products" className="my-14 border-t pt-10">
+        <section
+          id="new-products"
+          className="fitza-divider my-14 border-t pt-10"
+        >
           <h2 className="mb-6 text-2xl font-bold">신상품</h2>
-          <div className="border p-8 text-center text-gray-500">
+          <div className="fitza-card p-8 text-center text-gray-500">
             신상품으로 분류할 상품 데이터 기준을 연결할 예정입니다.
           </div>
         </section>
 
         {/* 브랜드 */}
-        <section id="brands" className="my-12 border-y py-8">
+        <section id="brands" className="fitza-divider my-12 border-y py-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="flex flex-wrap gap-6 font-semibold">
               {brands.map((item) => (
@@ -1314,7 +1323,7 @@ export default function HomePage({
                   type="button"
                   onClick={() => handleBrandClick(item)}
                   className={`hover:underline ${
-                    brand === item ? "text-blue-600" : "text-black"
+                    brand === item ? "fitza-link" : ""
                   }`}
                 >
                   {item}
@@ -1325,7 +1334,7 @@ export default function HomePage({
         </section>
       </main>
 
-      <footer className="border-t bg-gray-50">
+      <footer className="fitza-footer">
         <div className="mx-auto max-w-7xl px-6 py-8 text-sm text-gray-600">
           <p className="font-bold text-black">FITZA</p>
           <p className="mt-3">팀 도우너즈 · 영양성분 출처 · 문의</p>
