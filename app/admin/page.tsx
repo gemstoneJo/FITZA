@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import styles from "./admin.module.css";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOrders } from "@/lib/orders";
+import { statusLabels } from "@/lib/orderStatus";
 
 export const instant = false;
 
@@ -69,7 +70,7 @@ async function ProtectedAdminPage() {
     `SELECT COUNT(*) AS count,
             COALESCE(SUM(total_price - delivery_fee), 0) AS sales
      FROM orders
-     WHERE status = 'PAID'
+     WHERE status <> 'CANCELED'
        AND (ordered_at AT TIME ZONE 'Asia/Seoul')::date = $1::date`,
     [today],
   );
@@ -174,7 +175,7 @@ async function ProtectedAdminPage() {
                       {items.length > 1 ? ` 외 ${items.length - 1}종` : ""}
                     </td>
                     <td>{number.format(order.total_price)}원</td>
-                    <td>{order.status === "PAID" ? "결제 완료" : "취소"}</td>
+                    <td>{statusLabels[order.status] ?? order.status}</td>
                     <td>
                       <Link
                         href={`/admin/orders/${order.order_id}`}
