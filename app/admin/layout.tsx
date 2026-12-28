@@ -10,6 +10,7 @@ const menus = [
   { label: "대시보드", href: "/admin" },
   { label: "주문 관리", href: "/admin/orders" },
   { label: "상품 관리", href: "/admin/menus" },
+  { label: "배지 기준", href: "/admin/badges" },
   { label: "회원 관리", href: "/admin/members" },
   { label: "통계", href: "/admin/statistics" },
 ];

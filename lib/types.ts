@@ -20,6 +20,14 @@ export type AdminMenuEdit = {
   price: number;
   status: string;
   stock: number | null;
+  total_weight_g: string | null;
+  kcal: string;
+  protein_g: string;
+  saturated_fat_g: string;
+  sodium_mg: string;
+  sugar_g: string;
+  carbs_g: string;
+  fat_g: string;
 };
 
 // 관리자 주문 목록
@@ -47,6 +55,14 @@ export type AdminTopping = {
   stock: number | null;
 };
 
+// 배지 기준
+export type BadgeRule = {
+  badge: string;
+  label: string;
+  nutrient: "kcal" | "protein_g";
+  comparison: "<=" | ">=";
+  threshold: string;
+};
 // 관리자 주문 상세
 export type AdminOrderDetail = AdminOrder & {
   receiver_name: string;

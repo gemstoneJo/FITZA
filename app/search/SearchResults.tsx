@@ -5,6 +5,8 @@ import type { PizzaVariant } from "../types/pizza";
 import { useEffect, useMemo, useState } from "react";
 import pizzaData from "../../data/Pizza.json";
 import Image from "next/image";
+import type { BadgeRule } from "@/lib/types";
+import { getMatchedBadges } from "@/lib/badgeMatch";
 
 const ITEMS_PER_PAGE = 3;
 const COMPARE_STORAGE_KEY = "fitza-compare";
@@ -15,8 +17,10 @@ type Pizza = (typeof pizzaData.items)[number];
 
 export default function SearchResults({
   initialQuery,
+  badgeRules,
 }: {
   initialQuery: string;
+  badgeRules: BadgeRule[];
 }) {
   const products = pizzaData.items;
 
@@ -520,6 +524,17 @@ export default function SearchResults({
                     <span className="rounded-full border px-3 py-1">
                       영양 정보
                     </span>
+                    {variant &&
+                      getMatchedBadges(variant.whole, badgeRules).map(
+                        (rule) => (
+                          <span
+                            key={rule.badge}
+                            className="rounded-full bg-black px-3 py-1 text-white"
+                          >
+                            {rule.label}
+                          </span>
+                        ),
+                      )}
                   </div>
 
                   {/* 상품 이름 클릭 시 상세 페이지 이동 */}
