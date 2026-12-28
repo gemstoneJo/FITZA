@@ -558,6 +558,7 @@ export default function HomePage({
           <nav className="flex flex-wrap items-center gap-5 text-sm">
             <Link href="/">메뉴</Link>
             <a href="#brands">브랜드 비교</a>
+            <Link href="/brands">브랜드 영양 비교</Link>
           </nav>
 
           <form action="/search" method="GET">
@@ -1320,13 +1321,6 @@ export default function HomePage({
                 </button>
               ))}
             </div>
-
-            <Link
-              href="/brands"
-              className="border px-5 py-3 text-sm hover:bg-gray-100"
-            >
-              브랜드 영양 비교하기
-            </Link>
           </div>
         </section>
       </main>

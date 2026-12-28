@@ -247,6 +247,7 @@ export default function SearchResults({
           <nav className="flex flex-wrap items-center gap-5 text-sm">
             <Link href="/">메뉴</Link>
             <Link href="/#brands">브랜드 비교</Link>
+            <Link href="/brands">브랜드 영양 비교</Link>
           </nav>
 
           <form action="/search" method="GET">
