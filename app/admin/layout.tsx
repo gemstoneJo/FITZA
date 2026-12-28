@@ -24,11 +24,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   }
 
   // 현재 주소 하나로 상단 경로와 왼쪽 메뉴 강조
-  const currentMenu = menus.find((menu) =>
-    menu.href === "/admin"
+  const currentMenu = menus.find((menu) => {
+    // 토핑 관리 페이지는 상품 관리에 포함.
+    if (menu.href === "/admin/menus") {
+      if (
+        pathname === "/admin/toppings" ||
+        pathname.startsWith("/admin/toppings/")
+      ) {
+        return true;
+      }
+    }
+
+    return menu.href === "/admin"
       ? pathname === menu.href
-      : pathname === menu.href || pathname.startsWith(`${menu.href}/`),
-  );
+      : pathname === menu.href || pathname.startsWith(`${menu.href}/`);
+  });
   return (
     <div className={styles.adminShell}>
       <header className={styles.adminTopbar}>
