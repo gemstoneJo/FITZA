@@ -60,7 +60,9 @@ export async function getAdminMenu(
 ): Promise<AdminMenuEdit | null> {
   await connection();
   const result = await pool.query<AdminMenuEdit>(
-    `SELECT m.menu_id, m.name, m.description, d.price, m.status, m.stock
+    `SELECT m.menu_id, m.name, m.description, d.price, m.status, m.stock,
+            d.total_weight_g, d.kcal, d.protein_g, d.saturated_fat_g,
+            d.sodium_mg, d.sugar_g, d.carbs_g, d.fat_g
      FROM menus m
      JOIN menu_variants d ON d.variant_id = m.default_variant_id
      WHERE m.menu_id = $1`,
