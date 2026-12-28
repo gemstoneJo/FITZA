@@ -90,3 +90,15 @@ export function addToCart(newItem: CartItem): CartItem[] {
 
   return updatedCart;
 }
+
+// 사이드·음료 개수 합치기
+export function addOptions(
+  first: Record<string, number>,
+  second: Record<string, number>,
+): Record<string, number> {
+  const result = { ...first };
+  for (const [id, quantity] of Object.entries(second)) {
+    result[id] = (result[id] ?? 0) + quantity;
+  }
+  return result;
+}
