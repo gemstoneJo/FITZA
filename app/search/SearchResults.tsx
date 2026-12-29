@@ -236,11 +236,11 @@ export default function SearchResults({
   }
 
   return (
-    <div className="min-h-screen bg-white text-black">
+    <div className="fitza-page">
       {/* 헤더 */}
-      <header className="border-b">
+      <header className="fitza-header">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
-          <Link href="/" className="text-3xl font-bold">
+          <Link href="/" className="fitza-brand text-3xl font-bold">
             FITZA
           </Link>
 
@@ -255,9 +255,14 @@ export default function SearchResults({
               type="text"
               name="q"
               placeholder="메뉴 이름 검색"
-              className="w-40 border px-3 py-2 text-sm"
+              className="fitza-control w-40 px-3 py-2 text-sm"
             />
-            <button type="submit">검색</button>
+            <button
+              type="submit"
+              className="fitza-button fitza-primary ml-2 px-3 py-2 text-sm"
+            >
+              검색
+            </button>
           </form>
 
           <div className="flex items-center gap-4 text-sm">
@@ -269,7 +274,7 @@ export default function SearchResults({
                   loadRecentProducts();
                   setRecentOpen((current) => !current);
                 }}
-                className="relative flex items-center gap-2 rounded-md border px-3 py-2 hover:bg-gray-100"
+                className="fitza-button relative flex items-center gap-2 px-3 py-2"
                 aria-expanded={recentOpen}
               >
                 <span className="text-lg" aria-hidden="true">
@@ -278,13 +283,13 @@ export default function SearchResults({
 
                 <span>최근 본 상품</span>
 
-                <span className="rounded-full bg-gray-900 px-2 py-0.5 text-xs text-white">
+                <span className="fitza-pill px-2 py-0.5 text-xs">
                   {recentProducts.length}
                 </span>
               </button>
 
               {recentOpen && (
-                <div className="absolute right-0 top-full z-50 mt-3 w-80 border bg-white p-4 shadow-xl">
+                <div className="fitza-card absolute right-0 top-full z-50 mt-3 w-80 max-w-[calc(100vw-2rem)] p-4 shadow-xl">
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="font-bold">최근 본 상품</h3>
 
@@ -316,9 +321,9 @@ export default function SearchResults({
                             key={pizza.id}
                             href={`/menu/${pizza.id}`}
                             onClick={() => setRecentOpen(false)}
-                            className="flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
+                            className="fitza-divider flex items-center gap-3 border-b pb-3 hover:bg-gray-50"
                           >
-                            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden bg-gray-100 text-xs text-gray-400">
+                            <div className="fitza-image flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden text-xs text-gray-400">
                               {pizza.image_url?.trim() ? (
                                 <Image
                                   src={pizza.image_url}
@@ -356,7 +361,7 @@ export default function SearchResults({
                     <button
                       type="button"
                       onClick={clearRecentProducts}
-                      className="mt-4 w-full border py-2 text-sm hover:bg-gray-100"
+                      className="fitza-button mt-4 w-full py-2 text-sm"
                     >
                       최근 본 상품 기록 비우기
                     </button>
@@ -375,7 +380,9 @@ export default function SearchResults({
       <main className="mx-auto max-w-7xl px-6 py-8">
         {/* 페이지 제목 */}
         <div className="mb-6">
-          <p className="text-sm text-gray-500">화면: 메뉴 목록 · 검색</p>
+          <Link href="/" className="fitza-back mb-3">
+            ← 홈으로
+          </Link>
 
           <h1 className="mt-2 text-3xl font-bold">메뉴 목록 · 검색</h1>
 
@@ -384,8 +391,8 @@ export default function SearchResults({
           </p>
         </div>
 
-        {/* 검색 및 필터 */}
-        <section className="mb-6 rounded-lg border p-4">
+        {/* 검색 필터에 메인 화면과 동일한 공통 카드 및 입력창 스타일 적용. */}
+        <section className="fitza-card mb-6 p-4">
           <form
             onSubmit={handleSearch}
             className="flex flex-wrap items-end gap-3"
@@ -398,7 +405,7 @@ export default function SearchResults({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="메뉴 이름"
-                className="h-11 w-52 border px-3"
+                className="fitza-control h-11 w-52 px-3"
               />
             </label>
 
@@ -411,7 +418,7 @@ export default function SearchResults({
                   setBrand(e.target.value);
                   setPage(1);
                 }}
-                className="h-11 border px-3"
+                className="fitza-control h-11 px-3"
               >
                 <option value="전체">전체</option>
 
@@ -432,7 +439,7 @@ export default function SearchResults({
                   setCategory(e.target.value);
                   setPage(1);
                 }}
-                className="h-11 border px-3"
+                className="fitza-control h-11 px-3"
               >
                 <option value="전체">전체</option>
 
@@ -475,7 +482,7 @@ export default function SearchResults({
                   setSort(e.target.value);
                   setPage(1);
                 }}
-                className="h-11 border px-3"
+                className="fitza-control h-11 px-3"
               >
                 <option value="popular">인기순</option>
                 <option value="high">가격 높은순</option>
@@ -485,9 +492,9 @@ export default function SearchResults({
 
             <button
               type="submit"
-              className="h-11 rounded-md bg-gray-900 px-6 text-sm text-white"
+              className="fitza-button fitza-primary h-11 px-6 text-sm"
             >
-              [검색]
+              검색
             </button>
           </form>
         </section>
@@ -501,11 +508,11 @@ export default function SearchResults({
               const isSelected = selectedIds.includes(pizza.id);
 
               return (
-                <article key={pizza.id} className="rounded-lg border p-3">
+                <article key={pizza.id} className="fitza-card p-4">
                   {/* 상품 이미지 클릭 시 상세 페이지 이동 */}
                   <Link
                     href={`/menu/${pizza.id}`}
-                    className="mb-3 flex aspect-square items-center justify-center overflow-hidden border bg-gray-100 text-sm text-gray-500"
+                    className="fitza-image mb-3 flex aspect-square items-center justify-center overflow-hidden text-sm text-gray-500"
                     aria-label={`${pizza.name} 상세 페이지`}
                   >
                     {pizza.image_url?.trim() ? (
@@ -521,16 +528,14 @@ export default function SearchResults({
                     )}
                   </Link>
 
-                  <div className="mb-2 flex gap-2 text-xs">
-                    <span className="rounded-full border px-3 py-1">
-                      영양 정보
-                    </span>
+                  <div className="mb-2 flex flex-wrap gap-2 text-xs">
+                    <span className="fitza-tag px-2 py-1">영양 정보</span>
                     {variant &&
                       getMatchedBadges(variant.whole, badgeRules).map(
                         (rule) => (
                           <span
                             key={rule.badge}
-                            className="rounded-full bg-black px-3 py-1 text-white"
+                            className="fitza-badge px-2 py-1"
                           >
                             {rule.label}
                           </span>
@@ -541,7 +546,7 @@ export default function SearchResults({
                   {/* 상품 이름 클릭 시 상세 페이지 이동 */}
                   <Link
                     href={`/menu/${pizza.id}`}
-                    className="font-bold hover:text-orange-500"
+                    className="font-bold hover:underline"
                   >
                     {pizza.name}
                   </Link>
@@ -560,19 +565,19 @@ export default function SearchResults({
                     <button
                       type="button"
                       onClick={() => toggleCompare(pizza.id)}
-                      className={`rounded-md border py-3 text-sm ${
-                        isSelected ? "bg-gray-900 text-white" : "bg-white"
+                      className={`fitza-button py-3 text-sm ${
+                        isSelected ? "fitza-active" : ""
                       }`}
                     >
-                      {isSelected ? "[비교 취소]" : "[비교 담기]"}
+                      {isSelected ? "비교 취소" : "비교 담기"}
                     </button>
 
                     {/* 상세 보기 버튼도 실제 상세 페이지로 이동 */}
                     <Link
                       href={`/menu/${pizza.id}`}
-                      className="flex items-center justify-center rounded-md border py-3 text-sm hover:bg-gray-100"
+                      className="fitza-button fitza-primary py-3 text-sm"
                     >
-                      [상세 보기]
+                      상세 보기
                     </Link>
                   </div>
                 </article>
@@ -581,22 +586,22 @@ export default function SearchResults({
           </div>
 
           {visibleProducts.length === 0 && (
-            <div className="border p-12 text-center text-gray-500">
+            <div className="fitza-empty p-12 text-center text-gray-500">
               검색 결과가 없습니다.
             </div>
           )}
         </section>
 
-        {/* 페이지 이동 */}
+        {/* 현재 페이지는 fitza-active로 강조. */}
         {totalPages > 1 && (
           <div className="my-8 flex justify-center gap-2">
             <button
               type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page === 1}
-              className="rounded-md border px-5 py-3 disabled:opacity-30"
+              className="fitza-button px-5 py-3 disabled:opacity-30"
             >
-              [이전]
+              이전
             </button>
 
             {pageNumbers.map((number) => (
@@ -604,8 +609,8 @@ export default function SearchResults({
                 type="button"
                 key={number}
                 onClick={() => setPage(number)}
-                className={`rounded-md border px-5 py-3 ${
-                  page === number ? "bg-gray-900 text-white" : ""
+                className={`fitza-button px-5 py-3 ${
+                  page === number ? "fitza-active" : ""
                 }`}
               >
                 {number}
@@ -618,9 +623,9 @@ export default function SearchResults({
                 setPage((current) => Math.min(totalPages, current + 1))
               }
               disabled={page === totalPages}
-              className="rounded-md border px-5 py-3 disabled:opacity-30"
+              className="fitza-button px-5 py-3 disabled:opacity-30"
             >
-              [다음]
+              다음
             </button>
           </div>
         )}
@@ -628,7 +633,7 @@ export default function SearchResults({
         {/* 비교 목록 */}
         <section
           id="comparison"
-          className="my-8 flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
+          className="fitza-card my-8 flex flex-wrap items-center justify-between gap-4 p-4"
         >
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-semibold">
@@ -640,7 +645,7 @@ export default function SearchResults({
                 type="button"
                 key={pizza.id}
                 onClick={() => toggleCompare(pizza.id)}
-                className="rounded-full border px-3 py-2 text-xs"
+                className="fitza-button px-3 py-2 text-xs"
               >
                 {pizza.name} [x]
               </button>
@@ -657,22 +662,22 @@ export default function SearchResults({
             type="button"
             onClick={() => setShowComparison(true)}
             disabled={selectedIds.length < 2}
-            className="rounded-md bg-gray-900 px-6 py-3 text-sm text-white disabled:opacity-30"
+            className="fitza-button fitza-primary px-6 py-3 text-sm disabled:opacity-30"
           >
-            [비교하기]
+            비교하기
           </button>
         </section>
 
         {/* 비교 결과 */}
         {showComparison && (
-          <section className="my-8 border p-5">
+          <section className="fitza-card my-8 p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold">선택한 메뉴 비교</h2>
 
               <button
                 type="button"
                 onClick={() => setShowComparison(false)}
-                className="border px-3 py-2 text-sm"
+                className="fitza-button px-3 py-2 text-sm"
               >
                 닫기
               </button>
@@ -684,10 +689,10 @@ export default function SearchResults({
                 const nutrition = getNutrition(pizza);
 
                 return (
-                  <div key={pizza.id} className="border p-4">
+                  <div key={pizza.id} className="fitza-card p-4">
                     <Link
                       href={`/menu/${pizza.id}`}
-                      className="font-bold hover:text-orange-500"
+                      className="font-bold hover:underline"
                     >
                       {pizza.name}
                     </Link>
@@ -710,9 +715,10 @@ export default function SearchResults({
       </main>
 
       {/* 푸터 */}
-      <footer className="mt-8 border-t">
+      <footer className="fitza-footer mt-8">
         <div className="mx-auto max-w-7xl px-6 py-8 text-sm text-gray-600">
-          바닥글: 팀 도우너즈 · 영양성분 출처 · 문의
+          <p className="font-bold text-black">FITZA</p>
+          <p className="mt-3">팀 도우너즈 · 영양성분 출처 · 문의</p>
         </div>
       </footer>
     </div>
