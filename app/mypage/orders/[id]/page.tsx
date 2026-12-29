@@ -17,11 +17,11 @@ type Props = {
 
 export default function OrderDetailPage({ params }: Props) {
   return (
-    <main className="mx-auto w-full max-w-2xl p-6">
+    <main className="mx-auto w-full max-w-3xl px-6 py-10">
       <Link href="/mypage/orders" className="fitza-back">
         ← 주문 내역
       </Link>
-      <h1 className="mb-6 mt-2 text-2xl font-bold">주문 상세</h1>
+      <h1 className="mb-6 mt-5 text-3xl font-bold">주문 상세</h1>
       <Suspense fallback={<p className="text-gray-500">불러오는 중...</p>}>
         <OrderDetail params={params} />
       </Suspense>
@@ -38,15 +38,15 @@ async function OrderDetail({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-lg border p-6">
+      <section className="fitza-card p-6">
         <InfoRow label="주문번호" value={order.order_id} />
         <InfoRow label="주문일시" value={formatDateTime(order.ordered_at)} />
         <InfoRow label="상태" value={statusLabel(order.status)} />
       </section>
 
-      <section className="rounded-lg border p-6">
+      <section className="fitza-card p-6">
         <h2 className="mb-2 text-lg font-semibold">주문 상품</h2>
-        <ul className="divide-y">
+        <ul className="divide-y divide-[#e2ded5]">
           {items.map((item) => (
             <li key={item.order_item_id} className="py-3">
               <div className="flex justify-between gap-4">
@@ -71,7 +71,7 @@ async function OrderDetail({ params }: Props) {
         </ul>
       </section>
 
-      <section className="rounded-lg border p-6">
+      <section className="fitza-card p-6">
         <h2 className="mb-2 text-lg font-semibold">배달 정보</h2>
         <InfoRow label="받는 분" value={order.receiver_name} />
         <InfoRow label="연락처" value={order.phone} />
@@ -79,7 +79,7 @@ async function OrderDetail({ params }: Props) {
         <InfoRow label="요청사항" value={order.request_note || "없음"} />
       </section>
 
-      <section className="rounded-lg border p-6">
+      <section className="fitza-card p-6">
         <h2 className="mb-2 text-lg font-semibold">결제 정보</h2>
         <InfoRow label="결제 수단" value={paymentLabel(order.payment_method)} />
         <InfoRow label="배달비" value={formatPrice(order.delivery_fee)} />
@@ -98,7 +98,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-4 py-1">
       <span className="w-20 shrink-0 text-gray-500">{label}</span>
-      <span>{value}</span>
+      <span className="min-w-0 break-words">{value}</span>
     </div>
   );
 }

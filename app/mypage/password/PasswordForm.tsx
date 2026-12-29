@@ -7,7 +7,8 @@ import { showToast } from "@/lib/toast";
 import { changePassword, type PasswordState } from "./actions";
 
 const initialState: PasswordState = {};
-const inputClass = "w-full rounded border px-3 py-2";
+// 고객용 공통 입력창 스타일 재사용.
+const inputClass = "fitza-control min-h-11 w-full px-3 py-2";
 const errorClass = "text-sm text-red-600";
 
 export default function PasswordForm() {
@@ -64,13 +65,13 @@ export default function PasswordForm() {
       {e?.form && <p className={errorClass}>{e.form}</p>}
 
       <div className="mt-2 flex gap-2">
-        <Link href="/mypage" className="flex-1 rounded border py-2 text-center">
+        <Link href="/mypage" className="fitza-button flex-1 py-2 text-center">
           취소
         </Link>
         <button
           type="submit"
           disabled={pending}
-          className="flex-1 rounded bg-orange-500 py-2 text-white disabled:opacity-50"
+          className="fitza-button fitza-primary flex-1 py-2 disabled:opacity-50"
         >
           {pending ? "변경 중..." : "변경하기"}
         </button>

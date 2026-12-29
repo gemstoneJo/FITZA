@@ -5,7 +5,8 @@ import { useActionState } from "react";
 import { updateProfile, type EditState } from "./actions";
 
 const initialState: EditState = {};
-const inputClass = "w-full rounded border px-3 py-2";
+// 고객용 공통 입력창 스타일 재사용.
+const inputClass = "fitza-control min-h-11 w-full px-3 py-2";
 const errorClass = "text-sm text-red-600";
 
 type Props = {
@@ -28,7 +29,7 @@ export default function EditForm({ email, name, phone, address }: Props) {
     <form action={formAction} noValidate className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         이메일 (변경 불가)
-        <p className="rounded bg-gray-100 px-3 py-2 text-gray-500">{email}</p>
+        <p className="fitza-empty min-h-11 break-all px-3 py-2 text-gray-500">{email}</p>
       </div>
 
       <label className="flex flex-col gap-1">
@@ -58,13 +59,13 @@ export default function EditForm({ email, name, phone, address }: Props) {
       {e?.form && <p className={errorClass}>{e.form}</p>}
 
       <div className="mt-2 flex gap-2">
-        <Link href="/mypage" className="flex-1 rounded border py-2 text-center">
+        <Link href="/mypage" className="fitza-button flex-1 py-2 text-center">
           취소
         </Link>
         <button
           type="submit"
           disabled={pending}
-          className="flex-1 rounded bg-orange-500 py-2 text-white disabled:opacity-50"
+          className="fitza-button fitza-primary flex-1 py-2 disabled:opacity-50"
         >
           {pending ? "저장 중..." : "저장하기"}
         </button>
