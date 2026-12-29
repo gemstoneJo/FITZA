@@ -80,7 +80,7 @@ export default function SignupPage() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-2 rounded bg-orange-500 py-2text-white disabled:opacity-50"
+          className="mt-2 rounded bg-orange-500 py-2 text-white disabled:opacity-50"
         >
           {pending ? "가입 중..." : "가입하기"}
         </button>
@@ -92,6 +92,13 @@ export default function SignupPage() {
           로그인
         </Link>
       </p>
+
+      <Link
+        href="/"
+        className="mt-4 flex w-full justify-center rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 transition"
+      >
+        홈으로
+      </Link>
     </main>
   );
 }
