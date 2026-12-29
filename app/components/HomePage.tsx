@@ -32,9 +32,11 @@ const DOMINO_PIZZA_URL = "https://web.dominos.co.kr/main";
 export default function HomePage({
   authMenu,
   badgeRules,
+  soldOutIds,
 }: {
   authMenu?: ReactNode;
   badgeRules: BadgeRule[];
+  soldOutIds: string[];
 }) {
   const router = useRouter();
 
@@ -856,13 +858,14 @@ export default function HomePage({
                 : 0;
 
               const isCompared = compareIds.includes(pizza.id);
+              const isSoldOut = soldOutIds.includes(pizza.id);
 
               return (
                 <article key={pizza.id} className="fitza-card p-4">
                   {/* 상품 이미지 */}
                   <Link
                     href={`/menu/${pizza.id}`}
-                    className="fitza-image mb-4 flex aspect-square items-center justify-center overflow-hidden text-gray-400"
+                    className="fitza-image relative mb-4 flex aspect-square items-center justify-center overflow-hidden text-gray-400"
                     aria-label={`${pizza.name} 상세 페이지`}
                   >
                     {pizza.image_url?.trim() ? (
@@ -871,10 +874,17 @@ export default function HomePage({
                         alt={pizza.name}
                         width={500}
                         height={500}
-                        className="h-full w-full object-contain transition-transform duration-200 hover:scale-105"
+                        className={`h-full w-full object-contain transition-transform duration-200 hover:scale-105 ${
+                          isSoldOut ? "opacity-50 grayscale" : ""
+                        }`}
                       />
                     ) : (
                       <span className="text-sm">이미지 준비 중</span>
+                    )}
+                    {isSoldOut && (
+                      <span className="absolute rounded-full bg-black/70 px-5 py-2 font-bold text-white">
+                        품절
+                      </span>
                     )}
                   </Link>
 

@@ -2,6 +2,7 @@ import "server-only";
 import { requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import pizzaData from "@/data/Pizza.json";
+import { statusLabels } from "@/lib/orderStatus";
 
 export type MyOrder = {
   order_id: string;
@@ -120,9 +121,7 @@ export function formatDateTime(date: Date) {
 
 /** DB의 주문 상태를 한글로 */
 export function statusLabel(status: string) {
-  if (status === "PAID") return "결제 완료";
-  if (status === "CANCELED") return "취소";
-  return status;
+  return statusLabels[status] ?? status;
 }
 
 /** DB의 결제 수단을 한글로 */

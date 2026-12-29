@@ -23,7 +23,10 @@ const hourInKorea = new Intl.DateTimeFormat("en-GB", {
 const number = new Intl.NumberFormat("ko-KR");
 
 async function MemberCount() {
-  if (!process.env.DATABASE_URL || !process.env.DATABASE_SSL_CERT_PATH) {
+  if (
+    !process.env.DATABASE_URL ||
+    (!process.env.DATABASE_SSL_CERT_PATH && !process.env.DATABASE_SSL_CERT)
+  ) {
     return <dd>DB 미연결</dd>;
   }
 
