@@ -1312,17 +1312,6 @@ export default function HomePage({
           )}
         </section>
 
-        {/* 신상품 */}
-        <section
-          id="new-products"
-          className="fitza-divider my-14 border-t pt-10"
-        >
-          <h2 className="mb-6 text-2xl font-bold">신상품</h2>
-          <div className="fitza-card p-8 text-center text-gray-500">
-            신상품으로 분류할 상품 데이터 기준을 연결할 예정입니다.
-          </div>
-        </section>
-
         {/* 브랜드 */}
         <section id="brands" className="fitza-divider my-12 border-y py-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
