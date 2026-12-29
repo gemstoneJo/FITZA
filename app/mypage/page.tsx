@@ -32,6 +32,13 @@ export default function MyPage() {
         <span>주문 내역</span>
         <span>→</span>
       </Link>
+      <Link
+        href="/mypage/password"
+        className="mt-4 flex justify-between rounded-lg border p-6 font-semibold hover:bg-gray-50"
+      >
+        <span>비밀번호 변경</span>
+        <span>→</span>
+      </Link>
       <div className="mt-6 text-right">
         <WithdrawButton />
       </div>

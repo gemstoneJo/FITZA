@@ -9,6 +9,7 @@ import {
   paymentLabel,
   statusLabel,
 } from "@/lib/myOrders";
+import CancelOrderButton from "./CancelOrderButton";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -84,6 +85,11 @@ async function OrderDetail({ params }: Props) {
         <InfoRow label="배달비" value={formatPrice(order.delivery_fee)} />
         <InfoRow label="총 금액" value={formatPrice(order.total_price)} />
       </section>
+
+      {/* 결제 완료일 때만 취소 버튼을 보여 줌 */}
+      {order.status === "PAID" && (
+        <CancelOrderButton orderId={order.order_id} />
+      )}
     </div>
   );
 }
