@@ -28,7 +28,7 @@ export default function CancelOrderButton({ orderId }: { orderId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full rounded border border-red-600 py-2 text-red-600 hover:bg-red-50"
+        className="fitza-button w-full py-2"
       >
         주문 취소
       </button>
@@ -39,7 +39,7 @@ export default function CancelOrderButton({ orderId }: { orderId: string }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cancel-title"
-            className="w-full max-w-sm rounded-lg bg-white p-6"
+            className="fitza-card w-full max-w-sm p-6 shadow-xl"
           >
             <h2 id="cancel-title" className="text-lg font-bold">
               주문을 취소하시겠어요?
@@ -53,7 +53,7 @@ export default function CancelOrderButton({ orderId }: { orderId: string }) {
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={pending}
-                className="flex-1 rounded border py-2 disabled:opacity-50"
+                className="fitza-button flex-1 py-2 disabled:opacity-50"
               >
                 닫기
               </button>
@@ -61,7 +61,7 @@ export default function CancelOrderButton({ orderId }: { orderId: string }) {
                 type="button"
                 onClick={handleCancel}
                 disabled={pending}
-                className="flex-1 rounded bg-red-600 py-2 text-white disabled:opacity-50"
+                className="fitza-button fitza-primary flex-1 py-2 disabled:opacity-50"
               >
                 {pending ? "처리 중..." : "취소하기"}
               </button>

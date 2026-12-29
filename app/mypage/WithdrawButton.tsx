@@ -42,7 +42,7 @@ export default function WithdrawButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-sm text-gray-500 underline"
+        className="fitza-link text-sm underline"
       >
         회원 탈퇴
       </button>
@@ -53,7 +53,7 @@ export default function WithdrawButton() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="withdraw-title"
-            className="w-full max-w-sm rounded-lg bg-white p-6 text-left"
+            className="fitza-card w-full max-w-sm p-6 text-left shadow-xl"
           >
             <h2 id="withdraw-title" className="text-lg font-bold">
               정말 탈퇴하시겠어요?
@@ -68,7 +68,7 @@ export default function WithdrawButton() {
                 type="button"
                 onClick={closeModal}
                 disabled={pending}
-                className="flex-1 rounded border py-2 disabled:opacity-50"
+                className="fitza-button flex-1 py-2 disabled:opacity-50"
               >
                 취소
               </button>
@@ -76,7 +76,7 @@ export default function WithdrawButton() {
                 type="button"
                 onClick={handleWithdraw}
                 disabled={pending}
-                className="flex-1 rounded bg-red-600 py-2 text-white disabled:opacity-50"
+                className="fitza-button fitza-primary flex-1 py-2 disabled:opacity-50"
               >
                 {pending ? "처리 중..." : "탈퇴하기"}
               </button>
